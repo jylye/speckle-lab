@@ -740,7 +740,7 @@ let SIM = null;
 function vSim(tid) {
   title('TSA · Noise X Plastic Panel Prototyping', 'Simulator');
   const src = (tid && byId('tests', tid)) || (SIM && SIM.t) || byId('tests', 't11') || D.tests[0] || { name: 'Mix', baseA: 'Nile Clay', speckles: [] };
-  SIM = SIM && !tid ? SIM : { t: JSON.parse(JSON.stringify(src)), key: (SIM && SIM.key) || 'multimix', fov: (SIM && SIM.fov) || 100, learned: !!(SIM && SIM.learned) };
+  SIM = SIM && !tid ? SIM : { t: JSON.parse(JSON.stringify(src)), key: (SIM && SIM.key) || 'multimix', fov: (SIM && SIM.fov) || 100, learned: !!(SIM && SIM.learned), real: SIM ? SIM.real !== false : true };
   const t = SIM.t, P = palFor(SIM.learned);
   const bopts = (v) => Object.keys(P.bases).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const sopts = (v) => Object.keys(P.speckles).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option${P.speckles[v] ? '' : ' selected'}>Custom</option>`;
@@ -760,15 +760,28 @@ function vSim(tid) {
     <p style="font-size:12px;color:#555">${statusChip(M.status)} ${M.n ? `Learned from ${M.n} measured photo${M.n > 1 ? 's' : ''}.` : 'No measured photos yet: using the starting estimate.'}</p>
     <div class="lbl">Field of view</div>
     <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[50, 100, 200].map((f) => `<button data-fov="${f}" class="${f === SIM.fov ? 'on' : ''}">${f} mm</button>`).join('')}</div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:10px"><input type="checkbox" id="siR" ${SIM.real ? 'checked' : ''}> Actual size on this screen</label>
+    <p style="font-size:12px;color:#555;margin:4px 0 0">${pxmmSet() ? `Screen calibrated (${pxmm().toFixed(2)} px per mm).` : 'Screen not calibrated yet, so size is approximate.'} <button class="link" id="siCal">${pxmmSet() ? 'Recalibrate' : 'Calibrate screen'}</button></p>
     <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:12px"><input type="checkbox" id="siL" ${SIM.learned ? 'checked' : ''} ${Object.keys(LEARNED).length ? '' : 'disabled'}> Use base colours learned from photos ${Object.keys(LEARNED).length ? '(' + Object.keys(LEARNED).length + ')' : '(none yet)'}</label>
     ${canEdit() ? '<p><button class="btn" id="siSave">Save as a planned test</button></p>' : ''}
   </div><div>
-    <div class="simfaces"><figure style="margin:0"><canvas id="siI" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">Internal Face <small style="font-weight:500;color:var(--muted)">${MODEL.internal.n} measured</small></figcaption></figure>
-    <figure style="margin:0"><canvas id="siE" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">External Face <small style="font-weight:500;color:var(--muted)">${esc(S.METHODS[SIM.key].label)}</small></figcaption></figure></div>
+    <div class="simfaces"><figure style="margin:0"><canvas id="siI" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">Internal Face <small style="font-weight:500;color:var(--muted)">${MODEL.internal.n} measured</small><br><small class="fovnote" style="font-weight:500;color:var(--muted)"></small></figcaption></figure>
+    <figure style="margin:0"><canvas id="siE" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">External Face <small style="font-weight:500;color:var(--muted)">${esc(S.METHODS[SIM.key].label)}</small><br><small class="fovnote" style="font-weight:500;color:var(--muted)"></small></figcaption></figure></div>
     <p style="font-size:12px;color:var(--muted)">Bar = 10mm. Coverage, fleck size and colour strength come from the calibration page. Internal face uses the internal calibration.</p>
   </div></div>`;
-  const draw = () => { S.render($('#siI'), t, factors('internal'), SIM.fov, P, { key: 'internal' }); S.render($('#siE'), t, factors(SIM.key), SIM.fov, P, { key: SIM.key }); };
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, cvs = [$('#siI'), $('#siE')];
+    if (!cvs[0]) return;
+    const avail = cvs[0].parentElement.parentElement.clientWidth / 2 - 8;
+    let cssW, fov;
+    if (SIM.real) { const k = pxmm(); cssW = Math.min(avail, SIM.fov * k); fov = cssW / k; }
+    else { cssW = avail; fov = SIM.fov; }
+    cvs.forEach((c) => { c.style.width = cssW + 'px'; c.style.height = cssW + 'px'; c.width = c.height = Math.round(cssW * dpr); });
+    S.render(cvs[0], t, factors('internal'), fov, P, { key: 'internal' }); S.render(cvs[1], t, factors(SIM.key), fov, P, { key: SIM.key });
+    $$('.fovnote').forEach((n) => (n.textContent = SIM.real ? `Actual size · ${fov.toFixed(0)} mm across${fov < SIM.fov - 0.5 ? ' (cropped to fit the screen)' : ''}` : `Scaled to fit · ${fov} mm across`));
+  };
   requestAnimationFrame(draw);
+  window.onresize = () => { if ($('#siI')) draw(); };
   const re = () => vSim();
   $('#siT').onchange = (e) => { SIM.t = JSON.parse(JSON.stringify(byId('tests', e.target.value))); re(); };
   $('#siA').onchange = (e) => { t.baseA = e.target.value; re(); };
@@ -783,12 +796,33 @@ function vSim(tid) {
   $$('[data-k]').forEach((b) => (b.onclick = () => { SIM.key = b.dataset.k; re(); }));
   $$('[data-fov]').forEach((b) => (b.onclick = () => { SIM.fov = +b.dataset.fov; re(); }));
   $('#siL').onchange = (e) => { SIM.learned = e.target.checked; re(); };
+  $('#siR').onchange = (e) => { SIM.real = e.target.checked; re(); };
+  $('#siCal').onclick = () => calibrateScreen(re);
   if ($('#siSave')) $('#siSave').onclick = () => {
     const opts = sorted(D.sessions).map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     mini(`<label class="fld"><span>Session</span><select id="miS">${opts}</select></label><label class="fld"><span>Name</span><input id="miN" value="${esc((t.name || 'Mix') + ' variant')}"></label>`, () => {});
     const ok = $('#mini [data-ok]'); const sid = () => $('#miS').value, nm = () => $('#miN').value;
     ok.onclick = async () => { const a = sid(), n = nm(); $('#mini').remove(); const c = JSON.parse(JSON.stringify(t)); delete c.id; delete c._updated; delete c._by; c.name = n || 'Mix'; c.status = 'planned'; c.notes = 'Saved from the simulator.'; await newTest(a, c); };
   };
+}
+
+/* ---------- screen size calibration ---------- */
+// CSS assumes 96 px per inch, which is rarely true. The user matches an on-screen bar to a real card or ruler; stored per browser.
+function pxmmSet() { try { return !!localStorage.getItem('sl_pxmm'); } catch (e) { return false; } }
+function pxmm() { try { const v = +localStorage.getItem('sl_pxmm'); if (v > 1) return v; } catch (e) {} return 96 / 25.4; }
+function calibrateScreen(done) {
+  let k = pxmm(), ref = 85.6;
+  mini(`<h3 style="margin:0 0 6px">Calibrate this screen</h3>
+    <p style="margin:0 0 10px;font-size:13px">Hold a bank card (or any ID card) against the screen and drag the slider until the bar is exactly as long as the card's long edge. A ruler works too: switch to 100 mm.</p>
+    <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-ref="85.6" class="on">Card · 85.6 mm</button><button data-ref="100">Ruler · 100 mm</button></div>
+    <div style="overflow:hidden;padding:6px 0"><div id="calBar" style="height:54px;background:var(--yellow);border:1.5px solid var(--ink);border-radius:4px"></div></div>
+    <input id="calK" type="range" min="2" max="9" step="0.005" value="${k}" style="width:100%">
+    <p style="font-size:12px;color:var(--muted)" id="calTxt"></p>`, () => { try { localStorage.setItem('sl_pxmm', String(k)); } catch (e) {} toast('Screen calibrated'); done(); });
+  const upd = () => { $('#calBar').style.width = ref * k + 'px'; $('#calTxt').textContent = k.toFixed(2) + ' px per mm'; $('#calBar').parentElement.style.maxWidth = '100%'; };
+  $('#calK').oninput = (e) => { k = +e.target.value; upd(); };
+  $$('#mini [data-ref]').forEach((b) => (b.onclick = () => { ref = +b.dataset.ref; $$('#mini [data-ref]').forEach((x) => x.classList.toggle('on', x === b)); upd(); }));
+  $('#mini .mbox').style.width = 'min(640px,100%)';
+  upd();
 }
 
 /* ---------- calibration ---------- */
