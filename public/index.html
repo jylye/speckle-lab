@@ -143,6 +143,31 @@ footer span:last-child{text-align:right}
 .guide dt{font-weight:700;font-size:13.5px;margin-top:8px}
 .guide dd{margin:2px 0 0;font-size:14px}
 .guide .tip{background:var(--panel);padding:9px 12px;font-size:13px;margin:8px 0 12px}
+.helpbtn.on{background:var(--yellow)}
+#tourLayer{position:fixed;inset:0;z-index:70;pointer-events:none}
+.tp-box{position:fixed;border:2px solid var(--pink);border-radius:4px;box-shadow:0 0 0 3px rgba(229,0,126,.15);transition:all .15s}
+.tp-box.on{border-color:var(--ink);background:rgba(234,253,45,.28);box-shadow:0 0 0 4px var(--yellow),0 0 0 9999px rgba(35,31,32,.35)}
+.tp-pin{position:fixed;width:24px;height:24px;border-radius:50%;background:var(--pink);color:#fff;border:2px solid #fff;font:700 12px Inter,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3);padding:0}
+.tp-pin.on{background:var(--ink);transform:scale(1.2)}
+#tourPanel{position:fixed;right:18px;bottom:18px;z-index:71;width:340px;max-height:min(70vh,560px);display:flex;flex-direction:column;background:#fff;border:1.5px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.tp-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1.5px solid var(--ink);background:var(--yellow)}
+.tp-k{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.tp-head b{font-size:15px}
+.tp-x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0 4px}
+.tp-steps{list-style:none;margin:0;padding:6px 0;overflow:auto;flex:1}
+.tp-steps li{display:flex;gap:10px;padding:8px 12px;cursor:pointer;border-left:3px solid transparent}
+.tp-steps li.on{background:var(--panel);border-left-color:var(--pink)}
+.tp-steps b{font-size:13.5px}
+.tp-steps p{margin:2px 0 0;font-size:12.5px;color:#444;line-height:1.4}
+.tp-n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--pink);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.tp-steps li.on .tp-n{background:var(--ink)}
+.tp-foot{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--hair)}
+.tp-foot .link{margin-left:auto}
+.tp-count{font-size:12px;color:var(--muted);display:none}
+@media (max-width:700px){#tourPanel{left:8px;right:8px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));max-height:none}
+  .tp-steps li{display:none}.tp-steps li.on{display:flex;border-left-color:transparent;background:#fff}
+  .tp-count{display:inline}.tp-foot .link{margin-left:auto}
+  .tp-box:not(.on){border-width:1px;box-shadow:none;opacity:.6}}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;font-size:13px;z-index:99}
 </style>
 <div id="app" class="hide">
@@ -677,7 +702,7 @@ async function openSample(id, queue) {
       </div><div class="help" id="hint">Set the scale by clicking two points on the ruler a known distance apart. Then pick something white (or a grey card) and drag a box over clean speckled surface, avoiding chalk and shadows.</div>` : ''}
       <div id="anOut"></div>
     </div><div>
-      <h2 style="margin:0 0 10px;font-size:20px">${esc(FACES[s.face] || 'Photo')}</h2>
+      <h2 style="margin:0 0 10px;font-size:20px;display:flex;gap:10px;align-items:center">${esc(FACES[s.face] || 'Photo')}${ed ? '<button class="helpbtn" id="smHelp" type="button" aria-label="Help" title="How to measure">?</button>' : ''}</h2>
       <label class="fld"><span>Test</span><select id="smT" ${ed ? '' : 'disabled'}><option value="">Unassigned</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === s.testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label class="fld"><span>Face</span><select id="smF" ${ed ? '' : 'disabled'}>${Object.entries(FACES).map(([k, v]) => `<option value="${k}"${k === s.face ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="fld"><span>Moulding method</span><select id="smM" ${ed ? '' : 'disabled'}>${Object.entries(METH).map(([k, v]) => `<option value="${k}"${k === s.method ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -713,6 +738,7 @@ async function openSample(id, queue) {
   if (st.measure) showResults(s, st, full);
   if (!ed) return;
   const hint = (t) => ($('#hint').textContent = t);
+  $('#smHelp').onclick = () => (TOUR ? endTour() : startTour());
   $$('[data-mode]').forEach((b) => (b.onclick = () => { st.mode = st.mode === b.dataset.mode ? '' : b.dataset.mode; $$('[data-mode]').forEach((x) => x.classList.toggle('on', x.dataset.mode === st.mode)); if (st.mode === 'scale') { st.pts = []; hint('Click the first point on the ruler, for example the 0 mark.'); } if (st.mode === 'neutral') hint('Click on white ruler or a grey card. White is the default; a grey card is detected if it is mid grey.'); if (st.mode === 'area') hint('Drag a box over clean speckled surface. Bigger is better, but keep chalk, shadows and the ruler out.'); draw(); }));
   const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: Math.round(((e.clientX - r.left) / r.width) * W), y: Math.round(((e.clientY - r.top) / r.height) * H) }; };
   let drag = null;
@@ -880,14 +906,139 @@ function openHelp(sec) {
   if (sec) requestAnimationFrame(() => { const d = document.getElementById('g-' + sec); if (d) d.scrollIntoView({ block: 'start' }); });
   $$('[data-gto]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const d = document.getElementById('g-' + a.dataset.gto); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
-$('#helpBtn').onclick = () => { const v = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'catalogue'; openHelp({ catalogue: 'catalogue', test: 'test', samples: 'samples', simulator: 'sim', calibration: 'calib', team: 'team', settings: 'settings' }[v]); };
+
+/* ---------- visual, page-aware help tour ---------- */
+const TOURS = {
+  catalogue: { title: 'Catalogue', guide: 'catalogue', steps: [
+    ['#vf', 'Filter by rating', 'Show only liked, disliked or not yet rated tests.'],
+    ['.sesstog', 'Fold a session', 'Tap the arrow or name to collapse a session. It stays folded next time.'],
+    ['.strip', 'Session photos', 'Overview photos from the session. Tap to view full size.'],
+    ['.tcard.liked', 'Pink = liked', 'A test turns pink when it has more likes than dislikes.'],
+    ['.tcard', 'Test card', 'Recipe at a glance with photo thumbnails. Tap to open the test.'],
+    ['[data-newtest]', 'New test', 'Add a planned test to this session.'],
+    ['[data-editsess]', 'Edit session', 'Change date, location, notes and session photos.'],
+  ] },
+  test: { title: 'Test page', guide: 'test', steps: [
+    ['.votes', 'Like or dislike', 'One vote each. Likes make the test pink in the catalogue.'],
+    ['#rStat', 'Status', 'Trialled, Selected, Rejected and Reference lock the recipe.'],
+    ['#recipe .help', 'Recipe locked', 'This test has been moulded. Duplicate it to try a variant.'],
+    ['#rKg', 'Base weight', 'How much base powder the speckle grams are measured against.'],
+    ['.sprow', 'Speckle', 'Colour, speckle type and grams. Load updates below.'],
+    ['#addPhoto', 'Add photos', 'Log photos of this test. Measure them to teach the simulator.'],
+    ['.faces figure', 'Logged photos', 'Grouped by moulding method and face. Tap to open and measure.'],
+    ['#sims', 'Simulated faces', 'What this recipe should look like for each method, from the current calibration.'],
+    ['#dupTest', 'Duplicate', 'Make an editable Planned copy.'],
+    ['#tClose', 'Close', 'Back to the catalogue. Escape works too.'],
+  ] },
+  sample: { title: 'Measuring a photo', guide: 'measure', steps: [
+    ['[data-mode="scale"]', '1 · Set scale', 'Tap two points on the ruler, then type the distance in mm.'],
+    ['[data-mode="neutral"]', '2 · White reference', 'Tap white ruler or a grey card to correct colour.'],
+    ['[data-mode="area"]', '3 · Analysis area', 'Drag a box over clean speckle. Keep chalk, ruler and shadows out.'],
+    ['#doAn', '4 · Analyse', 'Finds dark and light flecks and measures coverage.'],
+    ['#mk', 'Check detection', 'Pink = dark flecks, cyan = light. Make sure it looks right.'],
+    ['#anOut .mtable', 'Results', 'Face covered is the key number. Compare it with the prediction.'],
+    ['.cmp', 'Photo vs simulation', 'Same scale, side by side.'],
+    ['#smM', 'Moulding method', 'Must be right: the photo teaches that method.'],
+    ['#smX', 'Leave out', 'Tick for blurry or unrepresentative photos.'],
+    ['#smS', 'Save', 'Saving updates the calibration straight away.'],
+  ] },
+  samples: { title: 'Samples', guide: 'samples', steps: [
+    ['[data-f="session"]', 'Session', 'Narrow to one session. The test list follows.'],
+    ['[data-f="face"]', 'Face and method', 'Filter by prototype, external, internal or overview, and by moulding method.'],
+    ['[data-f="state"]', 'Measured?', 'Find photos still waiting for a scale or analysis.'],
+    ['#addAny', 'Add photos', 'Upload photos and assign them to a test.'],
+    ['.scard', 'Photo', 'Tap to open, assign or measure.'],
+  ] },
+  simulator: { title: 'Simulator', guide: 'sim', steps: [
+    ['#siT', 'Start from a test', 'Loads its recipe. Edits here never change the test.'],
+    ['.simwrap .sprow', 'Try a mix', 'Change speckles and grams. The faces redraw instantly.'],
+    ['[data-k]', 'Moulding method', 'Which method the external face shows.'],
+    ['.chip', 'Calibration status', 'How many measured photos this method has learned from.'],
+    ['[data-fov]', 'Field of view', 'How much of the panel is shown across.'],
+    ['#siR', 'Actual size', 'True physical size on this screen. Cropped, not shrunk, if it does not fit.'],
+    ['#siCal', 'Calibrate screen', 'Match a bank card once so actual size is exact.'],
+    ['#siE', 'External face', 'The outside of the panel for the chosen method.'],
+    ['#siI', 'Internal face', 'The inside of the panel, where speckle collects.'],
+    ['#siSave', 'Save as planned test', 'Turn this mix into a planned test in a session.'],
+  ] },
+  calibration: { title: 'Calibration', guide: 'calib', steps: [
+    ['.tbl', 'What has been learned', 'Per method: how much charged speckle shows, fleck size and colour strength.'],
+    ['.chip', 'Status', 'Prior only, Early (1 to 2 photos) or Fitted (3 or more).'],
+    ['.tbl ~ .tbl, .h3 + .tbl', 'Measured photos', 'Measured vs predicted coverage. Tap a row to open the photo.'],
+  ] },
+  team: { title: 'Team', guide: 'team', steps: [
+    ['.tbl', 'Members', 'Change roles or remove access.'],
+    ['#ivR', 'Role for the invite', 'Admin, editor or viewer.'],
+    ['#ivGo', 'Create code', 'Makes a code and copies a ready to send message with a join link.'],
+    ['[data-copy]', 'Copy invite', 'Copy the message again for an existing code.'],
+  ] },
+  settings: { title: 'Settings', guide: 'settings', steps: [
+    ['[data-pk]', 'Palette', 'Admins can tune the base and speckle colours used everywhere.'],
+    ['#pwGo', 'Password', 'Change your password.'],
+    ['#bk', 'Backup', 'Copy the catalogue as JSON.'],
+  ] },
+};
+let TOUR = null;
+function startTour() {
+  const inSample = !$('#modal').classList.contains('hide') && $('#stage');
+  if (!$('#modal').classList.contains('hide') && !inSample) closeModal();
+  const v = inSample ? 'sample' : (location.hash.replace(/^#\/?/, '').split('/')[0] || 'catalogue');
+  const T = TOURS[v] || TOURS.catalogue;
+  const steps = T.steps.map(([sel, t, d]) => ({ el: $$(sel).find((e) => e.offsetParent !== null) , t, d })).filter((x) => x.el);
+  endTour();
+  const layer = document.createElement('div'); layer.id = 'tourLayer';
+  const panel = document.createElement('div'); panel.id = 'tourPanel';
+  panel.innerHTML = `<div class="tp-head"><span class="tp-k">Help</span><b>${esc(T.title)}</b><button class="tp-x" aria-label="Close help">×</button></div>
+    <ol class="tp-steps">${steps.map((s, i) => `<li data-i="${i}"><span class="tp-n">${i + 1}</span><div><b>${esc(s.t)}</b><p>${esc(s.d)}</p></div></li>`).join('') || '<li><div><p>Nothing to point at on this page yet.</p></div></li>'}</ol>
+    <div class="tp-foot"><span class="tp-count"></span><button class="btn" data-tp="prev">Back</button><button class="btn dark" data-tp="next">Next</button><button class="link" data-tp="guide">Full guide</button></div>`;
+  document.body.append(layer, panel);
+  layer.innerHTML = steps.map((s, i) => `<div class="tp-box" data-i="${i}"></div><button class="tp-pin" data-i="${i}">${i + 1}</button>`).join('');
+  TOUR = { steps, i: -1, layer, panel, raf: 0 };
+  const place = () => {
+    const vw = innerWidth;
+    steps.forEach((s, i) => {
+      const r = s.el.getBoundingClientRect(), box = layer.querySelector(`.tp-box[data-i="${i}"]`), pin = layer.querySelector(`.tp-pin[data-i="${i}"]`);
+      const vis = r.bottom > 0 && r.top < innerHeight && r.width > 0;
+      box.style.cssText = `left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;display:${vis ? 'block' : 'none'}`;
+      pin.style.cssText = `left:${Math.min(vw - 30, Math.max(4, r.left - 12))}px;top:${Math.max(4, r.top - 12)}px;display:${vis ? 'flex' : 'none'}`;
+    });
+  };
+  const onScroll = () => { cancelAnimationFrame(TOUR.raf); TOUR.raf = requestAnimationFrame(place); };
+  TOUR.onScroll = onScroll;
+  window.addEventListener('scroll', onScroll, true); window.addEventListener('resize', onScroll);
+  const go = (i) => {
+    if (!steps.length) return;
+    TOUR.i = Math.max(0, Math.min(steps.length - 1, i));
+    $$('.tp-box,.tp-pin,.tp-steps li', document).forEach((e) => e.classList.toggle('on', +e.dataset.i === TOUR.i));
+    const el = steps[TOUR.i].el, phone = matchMedia('(max-width:700px)').matches;
+    if (phone) el.style.scrollMarginTop = 'calc(var(--hdr,60px) + 24px)';
+    el.scrollIntoView({ behavior: 'smooth', block: phone ? 'start' : 'center' });
+    panel.querySelector('.tp-count').textContent = (TOUR.i + 1) + ' of ' + steps.length;
+    const li = panel.querySelector(`li[data-i="${TOUR.i}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
+    setTimeout(place, 350);
+  };
+  panel.querySelectorAll('li[data-i]').forEach((li) => (li.onclick = () => go(+li.dataset.i)));
+  layer.querySelectorAll('.tp-pin').forEach((p) => (p.onclick = () => go(+p.dataset.i)));
+  panel.querySelector('.tp-x').onclick = endTour;
+  panel.querySelector('[data-tp=next]').onclick = () => go(TOUR.i + 1);
+  panel.querySelector('[data-tp=prev]').onclick = () => go(TOUR.i - 1);
+  panel.querySelector('[data-tp=guide]').onclick = () => { endTour(); if (inSample) closeModal(); openHelp(T.guide); };
+  place(); go(0);
+}
+function endTour() {
+  if (!TOUR) return;
+  window.removeEventListener('scroll', TOUR.onScroll, true); window.removeEventListener('resize', TOUR.onScroll);
+  TOUR.layer.remove(); TOUR.panel.remove(); TOUR = null;
+}
+$('#helpBtn').onclick = () => (TOUR ? endTour() : startTour());
+window.addEventListener('hashchange', endTour);
 
 /* ---------- modal helpers ---------- */
 function modal(html, narrow) { $('#mbody').innerHTML = html; $('#mbox').classList.toggle('narrow', !!narrow); $('#modal').classList.remove('hide'); document.body.style.overflow = 'hidden'; }
-function closeModal() { $('#modal').classList.add('hide'); document.body.style.overflow = ''; $('#mbody').innerHTML = ''; }
+function closeModal() { endTour(); $('#modal').classList.add('hide'); document.body.style.overflow = ''; $('#mbody').innerHTML = ''; }
 $('#mclose').onclick = closeModal;
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('#mini')) return; if (!$('#modal').classList.contains('hide')) closeModal(); else if ($('#tClose')) $('#tClose').click(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('#mini')) return; if (TOUR) return endTour(); if (!$('#modal').classList.contains('hide')) closeModal(); else if ($('#tClose')) $('#tClose').click(); });
 function mini(html, onok) {
   const d = document.createElement('div'); d.id = 'mini'; d.className = 'modal'; d.style.zIndex = 60;
   d.innerHTML = `<div class="mbox narrow">${html}<p style="display:flex;gap:8px;margin-bottom:0"><button class="btn dark" data-ok>OK</button><button class="btn" data-no>Cancel</button></p></div>`;
