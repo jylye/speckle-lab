@@ -111,7 +111,7 @@ footer span:last-child{text-align:right}
 .tcard h3 .vt{font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
 .vt .up{color:var(--green)}.vt .dn{color:var(--pink)}
 .tcard h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:-.01em}
-.tcard.selected h3,.pinktxt{color:var(--pink)}
+.tcard.liked h3,.pinktxt{color:var(--pink)}
 .tcard.planned h3{color:var(--muted)}
 .tcard.rejected h3{text-decoration:line-through;color:var(--muted)}
 .rows div{border-top:1.5px solid var(--ink);padding:5px 6px;font-size:12px;display:flex;gap:4px}
@@ -299,11 +299,19 @@ async function boot() {
   $$('[data-admin]').forEach((a) => a.classList.toggle('hide', !D.me.admin));
   if (D.settings.project) $('#fProject').textContent = D.settings.project;
   if (/^#\/join\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#/');
+  await migrateLikes();
   route();
   clearInterval(boot.t);
   boot.t = setInterval(async () => { if (document.hidden || !$('#modal').classList.contains('hide') || busy) return; try { if (await pull(true)) route(true); } catch (e) {} }, 20000);
 }
 let busy = false;
+
+// One-off: tests marked Selected in the seed become the admin's likes, so pink is driven by likes from now on.
+async function migrateLikes() {
+  if (!D.me.admin || D.settings.likesMigrated) return;
+  for (const t of D.tests) if (t.status === 'selected' && !Object.keys(t.votes || {}).length) { t.votes = { [D.me.id]: 1 }; await save('tests', t).catch(() => {}); }
+  D.settings.likesMigrated = true; await save('settings', Object.assign({ id: 'main' }, D.settings)).catch(() => {});
+}
 
 /* ---------- routing ---------- */
 window.addEventListener('hashchange', () => route());
@@ -329,6 +337,7 @@ function recipeRows(t) {
 }
 function loadPct(t) { return ((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / 10).toFixed(1); }
 function tally(t) { const v = Object.values(t.votes || {}); return { up: v.filter((x) => x > 0).length, dn: v.filter((x) => x < 0).length }; }
+const liked = (t) => { const c = tally(t); return c.up > 0 && c.up > c.dn; };
 function voteTag(t) { const c = tally(t); return c.up || c.dn ? `<span class="vt">${c.up ? `<span class="up">👍 ${c.up}</span>` : ''}${c.up && c.dn ? ' ' : ''}${c.dn ? `<span class="dn">👎 ${c.dn}</span>` : ''}</span>` : ''; }
 function samplesOf(tid) { return D.samples.filter((s) => s.testId === tid); }
 function statusChip(st) { return st === 'fitted' ? '<span class="chip g">Fitted</span>' : st === 'early' ? '<span class="chip p">Early</span>' : '<span class="chip m">Prior only</span>'; }
@@ -375,7 +384,7 @@ function vCatalogue() {
 }
 function testCard(t) {
   const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
-  return `<a class="tcard ${esc(t.status)}" data-test="${esc(t.id)}">
+  return `<a class="tcard ${esc(t.status)}${liked(t) ? ' liked' : ''}" data-test="${esc(t.id)}">
     <h3>${esc(t.name)}${voteTag(t)}</h3>
     <div class="rows">${recipeRows(t)}</div>
     <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
@@ -441,7 +450,7 @@ function vTest(id) {
   const voters = (n) => Object.entries(t.votes || {}).filter(([, v]) => v === n).map(([u]) => D.people[u] || (u === D.me.id ? D.me.name : 'Someone')).join(', ');
   $('#view').innerHTML = `<button class="tclose" id="tClose" title="Close" aria-label="Close">×</button><div class="tgrid">
     <div>
-      <h2 style="margin:0 0 8px;font-size:30px;font-weight:600" class="${t.status === 'selected' ? 'pinktxt' : ''}" id="tName">${esc(t.name)}</h2>
+      <h2 style="margin:0 0 8px;font-size:30px;font-weight:600" class="${liked(t) ? 'pinktxt' : ''}" id="tName">${esc(t.name)}</h2>
       <div class="votes"><button class="vbtn up ${mine > 0 ? 'on' : ''}" data-vote="1" ${ed ? '' : 'disabled'} title="${esc(voters(1))}">👍 Like <span>${vc.up || ''}</span></button>
         <button class="vbtn dn ${mine < 0 ? 'on' : ''}" data-vote="-1" ${ed ? '' : 'disabled'} title="${esc(voters(-1))}">👎 Dislike <span>${vc.dn || ''}</span></button></div>
       <div class="recipe" id="recipe"></div>
@@ -738,7 +747,7 @@ function vSim(tid) {
   const M = MODEL[SIM.key];
   $('#view').innerHTML = `<div class="simwrap"><div class="recipe">
     <div class="lbl" style="margin-top:0">Start from a test</div>
-    <select id="siT" style="width:100%;border:1px solid var(--soft);padding:6px">${sorted(D.sessions).map((se) => `<optgroup label="${esc(se.name)}">${sorted(D.tests.filter((x) => x.sessionId === se.id)).map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.name)}${x.status === 'selected' ? ' ★' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+    <select id="siT" style="width:100%;border:1px solid var(--soft);padding:6px">${sorted(D.sessions).map((se) => `<optgroup label="${esc(se.name)}">${sorted(D.tests.filter((x) => x.sessionId === se.id)).map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.name)}${liked(x) ? ' ★' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
     <div class="lbl">Recipe (per 1kg base)</div>
     <div class="row"><b>Base Colour</b><select id="siA">${bopts(t.baseA)}</select></div>
     <div class="row"><b>Blend with</b><select id="siB"><option value="">None</option>${bopts(t.baseB)}</select></div>
