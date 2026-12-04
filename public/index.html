@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Speckle Lab">
 <title>Speckle Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -12,11 +17,61 @@
    pink for selected tests, thin black rules, acid yellow cover. */
 :root{--ink:#231F20;--muted:#8d8a87;--soft:#c9c7c4;--line:#231F20;--hair:#e4e2de;--bg:#fff;--panel:#f6f5f2;--pink:#E5007E;--yellow:#EAFD2D;--green:#2f8a55}
 *{box-sizing:border-box}
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,select,input,label{touch-action:manipulation}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button,select,input,textarea{font:inherit;color:inherit}
 a{color:inherit}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* Phone layout: bottom dock nav, 16px inputs (stops iOS focus zoom), safe areas, full-screen modals */
+@media (max-width:700px){
+  html body{font-size:15px}
+  html body input,html body select,html body textarea{font-size:16px!important}
+  html body #auth{padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom))}
+  html body #auth form{max-width:none;margin:28px 0}
+  html body #app header{padding-top:env(safe-area-inset-top)}
+  html body .hbar{padding:10px 14px;gap:10px;flex-wrap:nowrap}
+  html body .who{font-size:12px}
+  html body nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1.5px solid var(--ink);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:0}
+  html body nav::-webkit-scrollbar{display:none}
+  html body nav a{flex:1 0 auto;text-align:center;padding:10px 7px;font-size:12.5px}
+  html body nav a.on{background:var(--yellow);border-color:var(--ink)}
+  html body main{padding-bottom:90px}
+  html body footer{display:none}
+  html body .ptitle{padding-top:14px}
+  html body .sesshead .acts{margin-left:0;width:100%}
+  html body .sesshead .acts .btn{flex:1}
+  html body .strip img{height:96px}
+  html body .tests{grid-template-columns:1fr;gap:22px}
+  html body .btn{padding:10px 14px;font-size:14px}
+  html body .vbtn{padding:10px 16px;font-size:14px;flex:1;justify-content:center}
+  html body .tclose{top:calc(env(safe-area-inset-top) + 60px);right:12px;width:44px;height:44px}
+  html body .faces{grid-template-columns:1fr 1fr;gap:12px}
+  html body .faces figcaption{font-size:14px}
+  html body .sims{grid-template-columns:1fr 1fr}
+  html body .recipe .row{grid-template-columns:78px 1fr}
+  html body .sprow,html body .sphead{grid-template-columns:24px minmax(0,1fr) 64px 22px}
+  html body .sprow input[type=color]{width:24px;height:30px}
+  html body .x{font-size:22px}
+  html body .filters select{flex:1 1 45%;min-width:0}
+  html body .filters .btn{flex:1 1 100%;margin-left:0!important}
+  html body .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  html body .tbl,html body .mtable{display:block;overflow-x:auto;white-space:nowrap}
+  html body .modal{padding:0;align-items:stretch}
+  html body .mbox,html body .mbox.narrow{width:100%;min-height:100%;border:0;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+  html body .mclose{position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:8px;font-size:30px;width:44px;height:44px;background:#fff;border:1.5px solid var(--ink)}
+  html body .mbox{padding-top:calc(env(safe-area-inset-top) + 58px)!important}
+  html body #mini .mbox{min-height:0;margin:auto 12px;border:1.5px solid var(--ink);width:auto}
+  html body #mini{align-items:center;padding:12px}
+  html body .tools .btn{flex:1 1 45%;white-space:normal;min-width:0}
+  html body .mgrid,html body .tgrid,html body .simwrap{grid-template-columns:minmax(0,1fr)}
+  html body .mgrid>div,html body .tgrid>div,html body .simwrap>div{min-width:0}
+  html body .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+  html body .seg button{padding:10px 4px;font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -166,7 +221,7 @@ footer span:last-child{text-align:right}
 .modal{position:fixed;inset:0;background:rgba(35,31,32,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .mbox{background:#fff;width:min(1180px,100%);border:1.5px solid var(--ink);padding:18px 20px;position:relative}
 .mbox.narrow{width:min(520px,100%)}
-.mclose{position:absolute;right:12px;top:8px;font-size:24px;border:0;background:none;cursor:pointer}
+.mclose{position:absolute;right:12px;top:8px;font-size:24px;border:0;background:none;cursor:pointer;z-index:5}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px}
 @media (max-width:900px){.mgrid{grid-template-columns:1fr}}
 .stage{position:relative;background:var(--panel);user-select:none;touch-action:none}
@@ -782,7 +837,9 @@ function vSim(tid) {
   const draw = () => {
     const dpr = window.devicePixelRatio || 1, cvs = [$('#siI'), $('#siE')];
     if (!cvs[0]) return;
-    const avail = cvs[0].parentElement.parentElement.clientWidth / 2 - 8;
+    const box = cvs[0].parentElement.parentElement, narrow = box.clientWidth < 560;
+    box.style.flexDirection = narrow ? 'column' : 'row';
+    const avail = narrow ? box.clientWidth : box.clientWidth / 2 - 8;
     let cssW, fov;
     if (SIM.real) { const k = pxmm(); cssW = Math.min(avail, SIM.fov * k); fov = cssW / k; }
     else { cssW = avail; fov = SIM.fov; }
@@ -921,6 +978,7 @@ function vSettings() {
   if ($('#bk')) $('#bk').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ exported: new Date().toISOString(), settings: D.settings, sessions: D.sessions, tests: D.tests, samples: D.samples }, null, 1)); toast('Backup copied'); } catch (e) { toast('Copy blocked by the browser'); } };
 }
 
+['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));
 boot().catch((e) => { document.body.innerHTML = '<p style="padding:30px">Could not start: ' + esc(e.message) + '</p>'; });
 </script>
 </body>
