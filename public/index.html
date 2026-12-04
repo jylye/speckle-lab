@@ -95,6 +95,11 @@ footer span:last-child{text-align:right}
 .sess{margin:6px 0 34px}
 .sesshead{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;border-top:1.5px solid var(--ink);padding-top:8px;margin-bottom:12px}
 .sesshead h2{margin:0;font-size:20px;font-weight:600}
+.sesstog{border:0;background:none;padding:0;cursor:pointer;display:flex;gap:8px;align-items:baseline;text-align:left}
+.sesstog .chev{display:inline-block;width:14px;font-size:13px;transition:transform .15s}
+.sess.shut .chev{transform:rotate(-90deg)}
+.sess.shut .sbody{display:none}
+.sess.shut{margin-bottom:14px}
 .sesshead .meta{color:var(--muted);font-size:13px}
 .sesshead .acts{margin-left:auto;display:flex;gap:8px}
 .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scroll-snap-type:x mandatory}
@@ -338,20 +343,22 @@ function vCatalogue() {
   const ed = canEdit();
   const unassigned = D.samples.filter((s) => !s.testId);
   const fl = vCatalogue.f || '';
+  let shut = {}; try { shut = JSON.parse(localStorage.getItem('sl_shut') || '{}'); } catch (e) {}
   const keep = (t) => { const c = tally(t); return !fl || (fl === 'up' ? c.up > c.dn : fl === 'dn' ? c.dn > c.up : !c.up && !c.dn); };
   $('#view').innerHTML = `<div class="filters"><select id="vf"><option value="">All tests</option><option value="up"${fl === 'up' ? ' selected' : ''}>Liked</option><option value="dn"${fl === 'dn' ? ' selected' : ''}>Disliked</option><option value="none"${fl === 'none' ? ' selected' : ''}>Not rated yet</option></select></div>` + sorted(D.sessions).map((se) => {
     const tests = sorted(D.tests.filter((t) => t.sessionId === se.id && keep(t)));
     const date = se.date ? new Date(se.date + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    return `<section class="sess" id="s-${esc(se.id)}">
-      <div class="sesshead"><h2>${esc(se.name)}</h2>
+    return `<section class="sess${shut[se.id] ? ' shut' : ''}" id="s-${esc(se.id)}">
+      <div class="sesshead"><button class="sesstog" data-tog="${esc(se.id)}" aria-expanded="${shut[se.id] ? 'false' : 'true'}"><span class="chev">▼</span><h2>${esc(se.name)}</h2></button>
         <span class="meta">${[date, se.location && 'Location: ' + esc(se.location), se.produced ? 'Prototypes: ' + esc(se.produced) : '', tests.length + ' tests'].filter(Boolean).join(' · ')}</span>
         <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
-      ${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
+      <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
+      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div></div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
   (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a test. Open one to assign it.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
+  $$('[data-tog]').forEach((b) => (b.onclick = () => { const id = b.dataset.tog, sec = document.getElementById('s-' + id); const on = !sec.classList.contains('shut'); sec.classList.toggle('shut', on); b.setAttribute('aria-expanded', String(!on)); if (on) shut[id] = 1; else delete shut[id]; try { localStorage.setItem('sl_shut', JSON.stringify(shut)); } catch (e) {} }));
   $('#vf').onchange = (e) => { vCatalogue.f = e.target.value; vCatalogue(); };
   $$('[data-test]').forEach((el) => (el.onclick = () => (location.hash = '#/test/' + el.dataset.test)));
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
