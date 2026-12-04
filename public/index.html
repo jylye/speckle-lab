@@ -251,6 +251,10 @@ footer span:last-child{text-align:right}
 .faces figure{margin:0;cursor:pointer}
 .faces img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--panel)}
 .faces figcaption{font-size:17px;font-weight:600;margin-top:6px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.fsel{display:flex;gap:4px;margin-top:6px}
+.msel{border:1px solid var(--soft);background:#fff;padding:4px 6px;font-size:12px;min-width:0;flex:1;cursor:pointer}
+.grpm{flex:0 1 auto;margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+@media (max-width:700px){.fsel{flex-direction:column}}
 .faces figcaption small{font-size:11px;font-weight:500;color:var(--muted);text-align:right}
 .h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:26px 0 10px;display:flex;gap:10px;align-items:center}
 .sims{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
@@ -575,8 +579,8 @@ function vTest(id) {
       <p style="font-size:12px;color:var(--muted)">Last changed ${t._updated ? new Date(t._updated).toLocaleString('en-AU') : '—'}${t._by && D.people[t._by] ? ' by ' + esc(D.people[t._by]) : ''}</p>
     </div>
     <div>
-      ${order.filter((k) => groups[k]).map((k) => `<div class="h3">${esc(METH[k])}<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${groups[k].length} photo${groups[k].length > 1 ? 's' : ''}</span></div>
-        <div class="faces">${groups[k].sort((a, b) => Object.keys(FACES).indexOf(a.face) - Object.keys(FACES).indexOf(b.face)).map((s) => `<figure data-sample="${esc(s.id)}"><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt=""><figcaption>${esc(FACES[s.face] || s.face)}<small>${s.measure ? (s.exclude ? 'Measured, excluded' : 'Measured ' + s.measure.total + '%') : s.ppm ? 'Scaled' : ''}${s.date ? '<br>' + esc(s.date) : ''}</small></figcaption></figure>`).join('')}</div>`).join('') || '<div class="empty">No photos logged against this test yet.' + (ed ? ' Use Add photos.' : '') + '</div>'}
+      ${order.filter((k) => groups[k]).map((k) => `<div class="h3">${esc(METH[k])}<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${groups[k].length} photo${groups[k].length > 1 ? 's' : ''}</span>${ed ? `<select class="msel grpm" data-grp="${k}" title="Change the method for every photo in this group"><option value="">Move all to…</option>${Object.entries(METH).filter(([m]) => m !== k).map(([m, l]) => `<option value="${m}">${esc(l)}</option>`).join('')}</select>` : ''}</div>
+        <div class="faces">${groups[k].sort((a, b) => Object.keys(FACES).indexOf(a.face) - Object.keys(FACES).indexOf(b.face)).map((s) => `<figure data-sample="${esc(s.id)}"><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt=""><figcaption>${esc(FACES[s.face] || s.face)}<small>${s.measure ? (s.exclude ? 'Measured, excluded' : 'Measured ' + s.measure.total + '%') : s.ppm ? 'Scaled' : ''}${s.date ? '<br>' + esc(s.date) : ''}</small></figcaption>${ed ? `<div class="fsel"><select class="msel" data-sm="${esc(s.id)}" data-k="method" aria-label="Moulding method">${Object.entries(METH).map(([m, l]) => `<option value="${m}"${m === s.method ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><select class="msel" data-sm="${esc(s.id)}" data-k="face" aria-label="Face">${Object.entries(FACES).map(([m, l]) => `<option value="${m}"${m === s.face ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>` : ''}</figure>`).join('')}</div>`).join('') || '<div class="empty">No photos logged against this test yet.' + (ed ? ' Use Add photos.' : '') + '</div>'}
       <div class="h3">Simulated from the current calibration</div>
       <div class="sims" id="sims"></div>
     </div></div>`;
@@ -589,6 +593,9 @@ function vTest(id) {
     const cv = d.querySelector('canvas'); lazyRender(cv, () => S.render(cv, t, factors(k), 50, P, { key: k }));
   });
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+  $$('.msel').forEach((el) => { el.onclick = (e) => e.stopPropagation(); });
+  $$('[data-sm]').forEach((el) => (el.onchange = async () => { const x = byId('samples', el.dataset.sm); if (!x) return; x[el.dataset.k] = el.value; try { await save('samples', x); toast('Saved. Calibration updated.'); vTest(t.id); } catch (e) { toast(e.message); } }));
+  $$('[data-grp]').forEach((el) => (el.onchange = async () => { if (!el.value) return; const to = el.value, xs = sm.filter((x) => (x.method || 'other') === el.dataset.grp); busy = true; try { for (const x of xs) { x.method = to; await save('samples', x); } toast(xs.length + ' photos moved to ' + METH[to]); } catch (e) { toast(e.message); } busy = false; vTest(t.id); }));
   $('#tClose').onclick = () => { location.hash = '#/'; setTimeout(() => { const el = document.getElementById('s-' + t.sessionId); if (el) el.scrollIntoView(); }, 50); };
   if (!ed) return;
   $$('[data-vote]').forEach((b) => (b.onclick = () => { const v = +b.dataset.vote; t.votes = Object.assign({}, t.votes); if (t.votes[D.me.id] === v) delete t.votes[D.me.id]; else t.votes[D.me.id] = v; save('tests', t).then(() => vTest(t.id)).catch((e) => toast(e.message)); }));
