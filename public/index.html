@@ -480,7 +480,7 @@ function vCatalogue() {
       <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
       <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
-      ${(() => { const loose = D.samples.filter((x) => !x.testId && x.sessionId === se.id); return loose.length ? `<div class="h3">Session photos, not assigned to a test<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${loose.length}</span></div><div class="grid">${loose.map(sampleCard).join('')}</div>` : ''; })()}</div>
+      ${(() => { const loose = D.samples.filter((x) => !x.testId && x.sessionId === se.id); return loose.length ? `<div class="h3">Session photos<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${loose.length}</span></div><div class="grid">${loose.map(sampleCard).join('')}</div>` : ''; })()}</div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
   (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a session or test. Select them in Samples to assign.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
@@ -902,7 +902,7 @@ const GUIDE = [
   ['samples', 'Samples', `
     <p>Every photo in one place. Filter by session, face, method, test, and whether it has been measured.</p>
     <p><b>Select</b> turns on multiple selection. Tap photos to tick them, or Select all, then use the yellow bar to assign a session, assign a test, set the face or method, or delete them together.</p>
-    <p>Photos can belong to a session without a test. They show in that session in the catalogue under Session photos, not assigned to a test.</p>`],
+    <p>Photos can belong to a session without a test. They show in that session in the catalogue under Session photos.</p>`],
   ['team', 'Team, roles and invites', `
     <dl>
       <dt>Admin</dt><dd>Everything, including team, invites and settings.</dd>
