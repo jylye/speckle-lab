@@ -35,7 +35,7 @@ a{color:inherit}
   html body #app header{padding-top:env(safe-area-inset-top)}
   html body .hbar{padding:10px 14px;gap:10px;flex-wrap:nowrap}
   html body .who{font-size:12px}
-  html body nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1.5px solid var(--ink);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:0}
+  html body nav{position:fixed;left:0;right:0;bottom:0;z-index:30;transform:translateZ(0);-webkit-transform:translateZ(0);will-change:transform;background:#fff;border-top:1.5px solid var(--ink);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:0}
   html body nav::-webkit-scrollbar{display:none}
   html body nav a{flex:1 0 auto;text-align:center;padding:10px 7px;font-size:12.5px}
   html body nav a.on{background:var(--yellow);border-color:var(--ink)}
@@ -331,7 +331,7 @@ async function remove(coll, id) {
 /* ---------- auth ---------- */
 let regMode = false;
 function showAuth(info) {
-  $('#app').classList.add('hide'); $('#auth').classList.remove('hide');
+  $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); $('#nav').classList.add('hide');
   const jm = location.hash.match(/^#\/join\/([A-Za-z0-9-]+)/);
   if (jm && !info.needsSetup) { regMode = true; $('[name=invite]').value = decodeURIComponent(jm[1]); }
   const setup = info && info.needsSetup;
@@ -369,7 +369,7 @@ async function boot() {
     throw e;
   }
   D.stamp = ''; await pull();
-  $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#auth').classList.add('hide'); $('#app').classList.remove('hide'); $('#nav').classList.remove('hide');
   $('#whoName').textContent = D.me.name + ' · ' + D.me.role;
   $$('[data-admin]').forEach((a) => a.classList.toggle('hide', !D.me.admin));
   if (D.settings.project) $('#fProject').textContent = D.settings.project;
@@ -1093,6 +1093,10 @@ function vSettings() {
   if ($('#bk')) $('#bk').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ exported: new Date().toISOString(), settings: D.settings, sessions: D.sessions, tests: D.tests, samples: D.samples }, null, 1)); toast('Backup copied'); } catch (e) { toast('Copy blocked by the browser'); } };
 }
 
+// iOS Safari drops position:fixed children of a sticky header while scrolling, so on phones the dock lives outside the header.
+(() => { const nav = $('#nav'), hbar = $('.hbar'), who = $('.who'), mq = matchMedia('(max-width:700px)');
+  const place = () => { if (mq.matches) { if (nav.parentElement !== document.body) document.body.appendChild(nav); } else if (nav.parentElement !== hbar) hbar.insertBefore(nav, who); };
+  mq.addEventListener ? mq.addEventListener('change', place) : mq.addListener(place); place(); })();
 // Keep fixed controls (the test page ×) just below the header, whatever its height on this device.
 (() => { const h = document.querySelector('#app header'); const set = () => document.documentElement.style.setProperty('--hdr', h.getBoundingClientRect().height + 'px'); if (window.ResizeObserver) new ResizeObserver(set).observe(h); window.addEventListener('resize', set); set(); })();
 ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));
