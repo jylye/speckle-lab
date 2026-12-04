@@ -286,7 +286,14 @@ footer span:last-child{text-align:right}
 <style>
 /* tables, simulator, calibration */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
-.scard{cursor:pointer}
+.scard{cursor:pointer;position:relative}
+.scard .tick{display:none;position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(35,31,32,.35);color:transparent;font-size:14px;font-weight:700;align-items:center;justify-content:center;z-index:1;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.picking .scard .tick{display:flex}
+.scard.picked .tick{background:var(--pink);color:#fff}
+.scard.picked img{outline:3px solid var(--pink);outline-offset:-3px;opacity:.85}
+.selbar{position:sticky;top:calc(var(--hdr,54px) + 4px);z-index:12;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--yellow);border:1.5px solid var(--ink);padding:8px 12px;margin-bottom:14px}
+.selbar .selacts{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:700px){.selbar .selacts{margin-left:0;width:100%}.selbar .selacts .btn{flex:1 1 45%;padding:8px 6px;font-size:13px}}
 .scard img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--panel)}
 .scard .t{font-size:12.5px;font-weight:600;margin-top:4px}
 .scard .s{font-size:11px;color:var(--muted)}
@@ -459,7 +466,7 @@ function lazyRender(cv, fn) {
 function vCatalogue() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Catalogue');
   const ed = canEdit();
-  const unassigned = D.samples.filter((s) => !s.testId);
+  const unassigned = D.samples.filter((s) => !s.testId && !(s.sessionId && byId('sessions', s.sessionId)));
   const fl = vCatalogue.f || '';
   let shut = {}; try { shut = JSON.parse(localStorage.getItem('sl_shut') || '{}'); } catch (e) {}
   const keep = (t) => { const c = tally(t); return !fl || (fl === 'up' ? c.up > c.dn : fl === 'dn' ? c.dn > c.up : !c.up && !c.dn); };
@@ -472,10 +479,11 @@ function vCatalogue() {
         <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
       <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div></div>
+      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
+      ${(() => { const loose = D.samples.filter((x) => !x.testId && x.sessionId === se.id); return loose.length ? `<div class="h3">Session photos, not assigned to a test<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${loose.length}</span></div><div class="grid">${loose.map(sampleCard).join('')}</div>` : ''; })()}</div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
-  (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a test. Open one to assign it.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
+  (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a session or test. Select them in Samples to assign.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
   $$('[data-tog]').forEach((b) => (b.onclick = () => { const id = b.dataset.tog, sec = document.getElementById('s-' + id); const on = !sec.classList.contains('shut'); sec.classList.toggle('shut', on); b.setAttribute('aria-expanded', String(!on)); if (on) shut[id] = 1; else delete shut[id]; try { localStorage.setItem('sl_shut', JSON.stringify(shut)); } catch (e) {} }));
   $('#vf').onchange = (e) => { vCatalogue.f = e.target.value; vCatalogue(); };
   $$('[data-test]').forEach((el) => (el.onclick = () => (location.hash = '#/test/' + el.dataset.test)));
@@ -493,10 +501,10 @@ function testCard(t) {
     <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
   </a>`;
 }
-function sampleCard(s) {
+function sampleCard(s, picked) {
   const t = byId('tests', s.testId);
-  return `<div class="scard" data-sample="${esc(s.id)}"><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">
-    <div class="t">${esc(t ? t.name : 'Unassigned')} · ${esc(FACES[s.face] || s.face)}</div>
+  return `<div class="scard${picked ? ' picked' : ''}" data-sample="${esc(s.id)}"><span class="tick">✓</span><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">
+    <div class="t">${esc(t ? t.name : (byId('sessions', s.sessionId) || {}).name || 'Unassigned')} · ${esc(FACES[s.face] || s.face)}</div>
     <div class="s">${esc(METH[s.method] || '')}${s.measure ? ' · measured' + (s.exclude ? ' (excluded)' : '') : s.ppm ? ' · scaled' : ''}</div></div>`;
 }
 function viewImage(im) {
@@ -659,7 +667,8 @@ async function uploadPhoto(file) {
 function addPhotos(testId, sessionId) {
   const today = new Date().toISOString().slice(0, 10);
   modal(`<h2 style="margin-top:0">Add photos</h2>
-    <label class="fld"><span>Test</span><select id="apT"><option value="">Unassigned</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="fld"><span>Session</span><select id="apS"><option value="">None</option>${sorted(D.sessions).map((x) => `<option value="${esc(x.id)}"${x.id === (testId ? (byId('tests', testId) || {}).sessionId : sessionId) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="fld"><span>Test <small style="font-weight:500;color:var(--muted)">optional</small></span><select id="apT"><option value="">No test, session only</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
     <label class="fld"><span>Face</span><select id="apF">${Object.entries(FACES).map(([k, v]) => `<option value="${k}"${k === 'external' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="fld"><span>Moulding method</span><select id="apM">${Object.entries(METH).map(([k, v]) => `<option value="${k}"${k === 'multimix' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="fld"><span>Date</span><input id="apD" type="date" value="${today}"></label>
@@ -667,6 +676,8 @@ function addPhotos(testId, sessionId) {
     <label class="fld"><span>Photos</span><input id="apI" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
     <div class="help">For calibration, shoot square-on with a ruler in frame, in even light, and include something white or a grey card. After upload you set the scale and analysis area on each photo.</div>
     <div class="err" id="apE"></div><p><button class="btn dark" id="apGo">Upload</button></p>`, true);
+  $('#apT').onchange = () => { const t = byId('tests', $('#apT').value); if (t) $('#apS').value = t.sessionId; };
+  $('#apS').onchange = () => { const t = byId('tests', $('#apT').value); if (t && t.sessionId !== $('#apS').value) $('#apT').value = ''; };
   $('#apGo').onclick = async () => {
     const files = Array.from($('#apI').files);
     if (!files.length) return ($('#apE').textContent = 'Choose at least one photo.');
@@ -676,7 +687,7 @@ function addPhotos(testId, sessionId) {
       for (let i = 0; i < files.length; i++) {
         $('#apGo').textContent = `Uploading ${i + 1} of ${files.length}…`;
         const up = await uploadPhoto(files[i]);
-        const s = { id: 's' + rid(), asset: up.asset, thumb: up.thumb, w: up.w, h: up.h, testId: $('#apT').value, sessionId: $('#apT').value ? '' : sessionId || '', face: $('#apF').value, method: $('#apM').value, date: $('#apD').value, notes: $('#apN').value, ppm: 0, crop: null, wb: null, measure: null, exclude: false, created: Date.now() };
+        const s = { id: 's' + rid(), asset: up.asset, thumb: up.thumb, w: up.w, h: up.h, testId: $('#apT').value, sessionId: $('#apS').value, face: $('#apF').value, method: $('#apM').value, date: $('#apD').value, notes: $('#apN').value, ppm: 0, crop: null, wb: null, measure: null, exclude: false, created: Date.now() };
         await save('samples', s); made.push(s.id);
       }
       busy = false; closeModal(); route(true);
@@ -703,7 +714,8 @@ async function openSample(id, queue) {
       <div id="anOut"></div>
     </div><div>
       <h2 style="margin:0 0 10px;font-size:20px;display:flex;gap:10px;align-items:center">${esc(FACES[s.face] || 'Photo')}${ed ? '<button class="helpbtn" id="smHelp" type="button" aria-label="Help" title="How to measure">?</button>' : ''}</h2>
-      <label class="fld"><span>Test</span><select id="smT" ${ed ? '' : 'disabled'}><option value="">Unassigned</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === s.testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Session</span><select id="smSe" ${ed ? '' : 'disabled'}><option value="">None</option>${sorted(D.sessions).map((x) => `<option value="${esc(x.id)}"${x.id === sessOf(s) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Test <small style="font-weight:500;color:var(--muted)">optional</small></span><select id="smT" ${ed ? '' : 'disabled'}><option value="">No test, session only</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === s.testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label class="fld"><span>Face</span><select id="smF" ${ed ? '' : 'disabled'}>${Object.entries(FACES).map(([k, v]) => `<option value="${k}"${k === s.face ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="fld"><span>Moulding method</span><select id="smM" ${ed ? '' : 'disabled'}>${Object.entries(METH).map(([k, v]) => `<option value="${k}"${k === s.method ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="fld"><span>Date</span><input id="smD" type="date" value="${esc(s.date)}" ${ed ? '' : 'disabled'}></label>
@@ -763,6 +775,8 @@ async function openSample(id, queue) {
   };
   cv.onpointermove = (e) => { if (!drag) return; const p = pos(e); st.crop = { x: Math.max(0, Math.min(drag.x, p.x)), y: Math.max(0, Math.min(drag.y, p.y)), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) }; draw(); };
   cv.onpointerup = () => { if (!drag) return; drag = null; if (st.crop.w < 40 || st.crop.h < 40) { st.crop = null; hint('That box is too small. Drag a larger one.'); } else hint('Area set. Press Analyse.'); kv(); draw(); };
+  $('#smT').onchange = () => { const t = byId('tests', $('#smT').value); if (t) $('#smSe').value = t.sessionId; };
+  $('#smSe').onchange = () => { const t = byId('tests', $('#smT').value); if (t && t.sessionId !== $('#smSe').value) $('#smT').value = ''; };
   $('#mk').onchange = (e) => { st.showMask = e.target.checked; draw(); };
   $('#doAn').onclick = () => {
     if (!st.ppm) return hint('Set the scale first: click two points on the ruler.');
@@ -779,7 +793,7 @@ async function openSample(id, queue) {
   };
   const commit = async () => {
     Object.assign(s, { testId: $('#smT').value, face: $('#smF').value, method: $('#smM').value, date: $('#smD').value, notes: $('#smN').value, exclude: $('#smX').checked, ppm: st.ppm, crop: st.crop, wb: st.wb, measure: st.measure });
-    if (s.testId) s.sessionId = '';
+    s.sessionId = $('#smSe').value; const tt = byId('tests', s.testId); if (tt) s.sessionId = tt.sessionId;
     await save('samples', s);
   };
   $('#smS').onclick = async () => { try { await commit(); closeModal(); route(true); toast(s.measure ? 'Saved. Calibration updated.' : 'Saved'); } catch (e) { $('#smE').textContent = e.message; } };
@@ -839,7 +853,7 @@ const GUIDE = [
   ['photos', 'Adding photos', `
     <ol>
       <li>Open a test and tap <b>Add photos</b> (or use Add photos on the Samples page).</li>
-      <li>Choose the test, the face, the moulding method and the date.</li>
+      <li>Choose the session, and a test if there is one (photos can sit in a session without a test). Then the face, moulding method and date.</li>
       <li>Pick one or more photos. Large photos are shrunk before upload.</li>
       <li>The first photo opens straight away so you can measure it. Use <b>Save and next photo</b> to work through the batch.</li>
     </ol>
@@ -886,7 +900,9 @@ const GUIDE = [
       <dt>Measured photos</dt><dd>Every analysed photo with its measured and predicted coverage. Tap one to open it.</dd>
     </dl>`],
   ['samples', 'Samples', `
-    <p>Every photo in one place. Filter by session, face, method, test, and whether it has been measured. Unassigned photos can be opened and given a test.</p>`],
+    <p>Every photo in one place. Filter by session, face, method, test, and whether it has been measured.</p>
+    <p><b>Select</b> turns on multiple selection. Tap photos to tick them, or Select all, then use the yellow bar to assign a session, assign a test, set the face or method, or delete them together.</p>
+    <p>Photos can belong to a session without a test. They show in that session in the catalogue under Session photos, not assigned to a test.</p>`],
   ['team', 'Team, roles and invites', `
     <dl>
       <dt>Admin</dt><dd>Everything, including team, invites and settings.</dd>
@@ -946,7 +962,9 @@ const TOURS = {
     ['[data-f="session"]', 'Session', 'Narrow to one session. The test list follows.'],
     ['[data-f="face"]', 'Face and method', 'Filter by prototype, external, internal or overview, and by moulding method.'],
     ['[data-f="state"]', 'Measured?', 'Find photos still waiting for a scale or analysis.'],
-    ['#addAny', 'Add photos', 'Upload photos and assign them to a test.'],
+    ['#selMode', 'Select', 'Pick several photos, then assign a session or test, set face or method, or delete them together.'],
+    ['.selbar', 'Bulk actions', 'Assign session puts photos in a session without a test.'],
+    ['#addAny', 'Add photos', 'Upload photos to a session, and optionally a test.'],
     ['.scard', 'Photo', 'Tap to open, assign or measure.'],
   ] },
   simulator: { title: 'Simulator', guide: 'sim', steps: [
@@ -1031,7 +1049,7 @@ function endTour() {
   TOUR.layer.remove(); TOUR.panel.remove(); TOUR = null;
 }
 $('#helpBtn').onclick = () => (TOUR ? endTour() : startTour());
-window.addEventListener('hashchange', endTour);
+window.addEventListener('hashchange', () => { endTour(); if (!/^#\/samples/.test(location.hash)) PICK = null; });
 
 /* ---------- modal helpers ---------- */
 function modal(html, narrow) { $('#mbody').innerHTML = html; $('#mbox').classList.toggle('narrow', !!narrow); $('#modal').classList.remove('hide'); document.body.style.overflow = 'hidden'; }
@@ -1052,17 +1070,51 @@ function askNumber(label, def, fn) { mini(`<label class="fld"><span>${esc(label)
 
 /* ---------- samples ---------- */
 const SF = { session: '', face: '', method: '', test: '', state: '' };
+let PICK = null; // Set of selected sample ids while in select mode
 const sessOf = (s) => { const t = byId('tests', s.testId); return t ? t.sessionId : s.sessionId || ''; };
 function vSamples() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Samples');
   const list = D.samples.filter((s) => (!SF.session || sessOf(s) === SF.session) && (!SF.face || s.face === SF.face) && (!SF.method || s.method === SF.method) && (!SF.test || (SF.test === '-' ? !s.testId : s.testId === SF.test)) && (!SF.state || (SF.state === 'measured' ? s.measure : SF.state === 'scaled' ? s.ppm && !s.measure : !s.ppm))).sort((a, b) => (b.created || 0) - (a.created || 0));
   const sel = (k, opts) => `<select data-f="${k}"><option value="">${{ session: 'All sessions', face: 'All faces', method: 'All methods', test: 'All tests', state: 'Any state' }[k]}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${SF[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  $('#view').innerHTML = `<div class="filters">${sel('session', sorted(D.sessions).map((x) => [x.id, x.name]))}${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'Unassigned']].concat(sorted(D.tests.filter((t) => !SF.session || t.sessionId === SF.session), 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
-    <span style="color:var(--muted);font-size:12.5px">${list.length} photos</span>${canEdit() ? '<button class="btn pink" id="addAny" style="margin-left:auto">Add photos</button>' : ''}</div>
-    <div class="grid">${list.map(sampleCard).join('') || '<div class="empty">No photos match.</div>'}</div>`;
+  $('#view').innerHTML = `<div class="filters">${sel('session', sorted(D.sessions).map((x) => [x.id, x.name]))}${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'No test']].concat(sorted(D.tests.filter((t) => !SF.session || t.sessionId === SF.session), 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
+    <span style="color:var(--muted);font-size:12.5px">${list.length} photos</span>${canEdit() ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="btn${PICK ? ' dark' : ''}" id="selMode">${PICK ? 'Done' : 'Select'}</button><button class="btn pink" id="addAny">Add photos</button></span>` : ''}</div>
+    ${PICK ? `<div class="selbar"><b id="selN">${PICK.size} selected</b><button class="link" id="selAll">Select all ${list.length}</button><button class="link" id="selNone">Clear</button>
+      <span class="selacts"><button class="btn" data-bulk="session">Assign session</button><button class="btn" data-bulk="test">Assign test</button><button class="btn" data-bulk="face">Set face</button><button class="btn" data-bulk="method">Set method</button><button class="btn ghost" data-bulk="delete">Delete</button></span></div>` : ''}
+    <div class="grid${PICK ? ' picking' : ''}">${list.map((x) => sampleCard(x, PICK && PICK.has(x.id))).join('') || '<div class="empty">No photos match.</div>'}</div>`;
   $$('[data-f]').forEach((s) => (s.onchange = () => { SF[s.dataset.f] = s.value; if (s.dataset.f === 'session') SF.test = ''; vSamples(); }));
-  $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
-  if ($('#addAny')) $('#addAny').onclick = () => addPhotos('');
+  $$('[data-sample]').forEach((el) => (el.onclick = () => {
+    if (!PICK) return openSample(el.dataset.sample);
+    const id = el.dataset.sample; PICK.has(id) ? PICK.delete(id) : PICK.add(id);
+    el.classList.toggle('picked', PICK.has(id)); $('#selN').textContent = PICK.size + ' selected';
+  }));
+  if ($('#addAny')) $('#addAny').onclick = () => addPhotos('', SF.session);
+  if ($('#selMode')) $('#selMode').onclick = () => { PICK = PICK ? null : new Set(); vSamples(); };
+  if (!PICK) return;
+  $('#selAll').onclick = () => { list.forEach((x) => PICK.add(x.id)); vSamples(); };
+  $('#selNone').onclick = () => { PICK.clear(); vSamples(); };
+  $$('[data-bulk]').forEach((b) => (b.onclick = () => bulk(b.dataset.bulk)));
+}
+function bulk(kind) {
+  const ids = Array.from(PICK || []);
+  if (!ids.length) return toast('Select some photos first.');
+  const items = ids.map((id) => byId('samples', id)).filter(Boolean);
+  const apply = async (fn, msg) => {
+    busy = true; let n = 0;
+    try { for (const x of items) { fn(x); await save('samples', x); n++; } toast(msg.replace('#', n)); }
+    catch (e) { toast(e.message); }
+    busy = false; PICK.clear(); vSamples();
+  };
+  const opts = (pairs, cur) => pairs.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const ask = (label, html, fn) => mini(`<p style="margin-top:0"><b>${ids.length} photo${ids.length > 1 ? 's' : ''}</b></p><label class="fld"><span>${esc(label)}</span><select id="bkV">${html}</select></label>`, () => {}) || ($('#mini [data-ok]').onclick = () => { const v = $('#bkV').value; $('#mini').remove(); fn(v); });
+  if (kind === 'session') ask('Session (removes any test from these photos)', `<option value="">None</option>` + opts(sorted(D.sessions).map((x) => [x.id, x.name]), SF.session), (v) => apply((x) => { x.sessionId = v; x.testId = ''; }, '# photos assigned to the session'));
+  if (kind === 'test') ask('Test', sorted(D.sessions).map((se) => `<optgroup label="${esc(se.name)}">${opts(sorted(D.tests.filter((t) => t.sessionId === se.id)).map((t) => [t.id, t.name]))}</optgroup>`).join(''), (v) => { const t = byId('tests', v); apply((x) => { x.testId = v; x.sessionId = t ? t.sessionId : x.sessionId; }, '# photos assigned to ' + (t ? t.name : 'the test')); });
+  if (kind === 'face') ask('Face', opts(Object.entries(FACES)), (v) => apply((x) => { x.face = v; }, 'Face set on # photos'));
+  if (kind === 'method') ask('Moulding method', opts(Object.entries(METH)), (v) => apply((x) => { x.method = v; }, 'Method set on # photos'));
+  if (kind === 'delete') confirmBox(`Delete ${ids.length} photo${ids.length > 1 ? 's' : ''}? This cannot be undone.`, async () => {
+    busy = true;
+    for (const x of items) { await remove('samples', x.id).catch(() => {}); api('/asset/' + x.asset, { method: 'DELETE' }).catch(() => {}); if (x.thumb) api('/asset/' + x.thumb, { method: 'DELETE' }).catch(() => {}); }
+    busy = false; PICK.clear(); toast('Deleted'); vSamples();
+  });
 }
 
 /* ---------- simulator ---------- */
