@@ -208,7 +208,7 @@ footer span:last-child{text-align:right}
 .tcard{cursor:pointer;text-decoration:none;display:block}
 .tcard h3 .vt{font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
 .vt .up{color:var(--green)}.vt .dn{color:var(--pink)}
-.mtag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;margin:0 0 8px;border:1px solid currentColor}
+.mtag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor;vertical-align:1px}
 .mtag.rnd{color:#2f6f9f}.mtag.ottoman{color:#8a5a2b}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .tcard h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:-.01em}
@@ -507,8 +507,8 @@ function vCatalogue() {
 function testCard(t) {
   const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
   return `<a class="tcard ${esc(t.status)}${liked(t) ? ' liked' : ''}" data-test="${esc(t.id)}">
-    <h3>${esc(t.name)}${voteTag(t)}</h3>${mchTag(t)}
-    <div class="rows">${recipeRows(t)}</div>
+    <h3>${esc(t.name)}${voteTag(t)}</h3>
+    <div class="rows"><div><b>Machine:</b> <span>${MACHINE[t.machine] ? mchTag(t) : '<i style="color:var(--muted)">Not set</i>'}</span></div>${recipeRows(t)}</div>
     <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
   </a>`;
 }
