@@ -70,6 +70,7 @@ a{color:inherit}
   html body .mgrid,html body .tgrid,html body .simwrap{grid-template-columns:minmax(0,1fr)}
   html body .mgrid>div,html body .tgrid>div,html body .simwrap>div{min-width:0}
   html body .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+  html body .guide .toc{display:none}
   html body .seg button{padding:10px 4px;font-size:12.5px}
 }
 </style>
@@ -125,6 +126,23 @@ main{padding:10px 24px 40px;min-height:60vh}
 footer{border-top:1.5px solid var(--ink);margin:0 24px;padding:8px 0 24px;display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;font-weight:600;gap:10px}
 footer span:last-child{text-align:right}
 @media (max-width:700px){footer{grid-template-columns:1fr 1fr}.hbar{padding:10px 14px}main,.ptitle{padding-left:14px;padding-right:14px}footer{margin:0 14px}}
+.helpbtn{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink);flex:0 0 auto}
+.helpbtn:hover{background:var(--yellow)}
+.guide{max-width:760px}
+.guide h2{font-size:24px;margin:0 0 4px}
+.guide .toc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.guide .toc a{font-size:12.5px;font-weight:600;border:1px solid var(--soft);padding:4px 9px;text-decoration:none}
+.guide details{border-top:1.5px solid var(--ink);padding:2px 0}
+.guide details:last-of-type{border-bottom:1.5px solid var(--ink)}
+.guide summary{cursor:pointer;font-weight:700;font-size:16px;padding:10px 0;list-style:none;display:flex;justify-content:space-between}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary::after{content:'+';font-weight:500}
+.guide details[open] summary::after{content:'–'}
+.guide p,.guide li{font-size:14px;line-height:1.55}
+.guide ul,.guide ol{padding-left:20px;margin:6px 0 12px}
+.guide dt{font-weight:700;font-size:13.5px;margin-top:8px}
+.guide dd{margin:2px 0 0;font-size:14px}
+.guide .tip{background:var(--panel);padding:9px 12px;font-size:13px;margin:8px 0 12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;font-size:13px;z-index:99}
 </style>
 <div id="app" class="hide">
@@ -138,7 +156,7 @@ footer span:last-child{text-align:right}
       <a href="#/team" data-v="team" data-admin>Team</a>
       <a href="#/settings" data-v="settings">Settings</a>
     </nav>
-    <div class="who"><span id="whoName"></span><button class="link" id="logout" type="button">Sign out</button></div>
+    <div class="who"><button class="helpbtn" id="helpBtn" type="button" title="Help and guide" aria-label="Help">?</button><span id="whoName"></span><button class="link" id="logout" type="button">Sign out</button></div>
   </div></header>
   <div class="ptitle"><p class="k" id="pk">TSA · Noise X Plastic Panel Prototyping</p><h1 id="ph">Catalogue</h1></div>
   <main id="view"></main>
@@ -766,6 +784,103 @@ function showResults(s, st, full, fresh) {
   a.getContext('2d').drawImage(full, c.x, c.y, c.w, c.h, 0, 0, a.width, a.height);
   S.render(b, t, factors(key), c.w / st.ppm, palFor(true), { key, bar: false });
 }
+
+/* ---------- help guide ---------- */
+const GUIDE = [
+  ['start', 'What Speckle Lab is', `
+    <p>Speckle Lab is the catalogue for the Noise X Plastic Panel prototyping. Every rotomoulded sample, its recipe and its photos live here, so the team can compare results and decide what to mould next.</p>
+    <p>It also learns. Each time a photo is measured, the simulator gets a better idea of how much speckle actually shows on the outside face for each moulding method.</p>
+    <div class="tip">The simulator is a statistical estimate built from your measured photos. It is not a physics simulation of the moulding process, and it gets more reliable as more photos are measured.</div>`],
+  ['catalogue', 'Catalogue', `
+    <p>Sessions are listed top to bottom, each with its photos and a card for every test, laid out like the sampling report.</p>
+    <ul>
+      <li><b>Pink test name</b>: the test has more likes than dislikes.</li>
+      <li><b>Grey test name</b>: planned, not moulded yet.</li>
+      <li><b>Arrow next to a session</b>: tap to fold the session away. Your browser remembers which are folded.</li>
+      <li><b>Filter at the top</b>: show only liked, disliked or unrated tests.</li>
+      <li><b>New test / Edit session</b>: add a test to that session, or change its date, location, notes and photos.</li>
+    </ul>`],
+  ['test', 'Test pages', `
+    <p>Tap a test card to open it. Close it with the × at the top right, or press Escape.</p>
+    <dl>
+      <dt>Like / Dislike</dt><dd>Each person gets one vote per test. Tap your vote again to remove it. Hover to see who voted. Likes drive the pink highlight.</dd>
+      <dt>Status</dt><dd>Planned, Trialled, Selected, Rejected or Reference. Once a test is Trialled, Selected, Rejected or Reference its recipe is locked, because it has been moulded. To try a change, use Duplicate, which makes a Planned copy you can edit.</dd>
+      <dt>Base colour and base weight</dt><dd>The base powder and how much was used (Session 2 used 1kg). Blend with lets you mix two bases.</dd>
+      <dt>Speckle rows</dt><dd>Each speckle colour and its weight in grams. Speckle load is the total speckle as a percentage of the base weight.</dd>
+      <dt>Photos</dt><dd>Grouped by moulding method, then by face: Prototype, External Face, Internal Face, Overview.</dd>
+      <dt>Simulated from the current calibration</dt><dd>What the recipe is expected to look like for each method, using everything learned so far.</dd>
+    </dl>`],
+  ['photos', 'Adding photos', `
+    <ol>
+      <li>Open a test and tap <b>Add photos</b> (or use Add photos on the Samples page).</li>
+      <li>Choose the test, the face, the moulding method and the date.</li>
+      <li>Pick one or more photos. Large photos are shrunk before upload.</li>
+      <li>The first photo opens straight away so you can measure it. Use <b>Save and next photo</b> to work through the batch.</li>
+    </ol>
+    <div class="tip">For photos you want to measure: shoot square on, in even light, with a ruler in frame and something white (or a grey card) visible. Avoid chalk marks and shadows in the area you analyse.</div>`],
+  ['measure', 'Measuring a photo', `
+    <p>Open any photo to see its details. Editors and admins can measure it in three steps, then analyse.</p>
+    <ol>
+      <li><b>Set scale</b>: tap two points on the ruler, then enter the distance between them in mm. This tells the app how big the flecks really are.</li>
+      <li><b>Pick white or grey card</b>: tap the white ruler or a grey card. This corrects the colour so learned base colours are accurate. Optional, but recommended.</li>
+      <li><b>Draw analysis area</b>: drag a box over clean speckled surface. Bigger is better, but keep the ruler, chalk and shadows out.</li>
+      <li><b>Analyse</b>: the app finds dark and light flecks against the base.</li>
+    </ol>
+    <dl>
+      <dt>Show detected flecks</dt><dd>Overlays what was found: pink for dark flecks, cyan for light flecks. Check it looks right before saving.</dd>
+      <dt>Face covered</dt><dd>The share of the surface covered by visible speckle. This is the key number.</dd>
+      <dt>Predicted before this photo</dt><dd>What the model expected. The gap shows how much this photo will teach it.</dd>
+      <dt>Flecks per cm², median size, 90% smaller than</dt><dd>How dense and how big the visible flecks are.</dd>
+      <dt>Colour</dt><dd>The average colour of dark flecks, light flecks and the base.</dd>
+      <dt>Leave out of calibration</dt><dd>Tick for photos that are blurry, badly lit or not representative.</dd>
+    </dl>
+    <p>Press <b>Save</b>. The calibration updates immediately.</p>`],
+  ['learning', 'How the learning works', `
+    <p>For each measured photo, the app compares how much speckle shows on the face with how much speckle was in the mix by weight. Light and dark speckles are tracked separately, because they show differently against the base.</p>
+    <p>These ratios are averaged per moulding method (single axis, multi axis non-mixed, multi axis pre-mixed) and for the internal face. The starting estimate counts as one photo, so real measurements take over quickly.</p>
+    <p>Fleck size and colour strength are learned the same way. Photos with a white or grey reference also teach the real base colours.</p>`],
+  ['sim', 'Simulator', `
+    <dl>
+      <dt>Start from a test</dt><dd>Loads a recipe. Liked tests are marked ★. Changes here do not touch the original test.</dd>
+      <dt>Recipe</dt><dd>Change the base, base weight, blend and speckles to try new mixes.</dd>
+      <dt>External face method</dt><dd>Which moulding method to show on the outside face. The chip shows how well that method is calibrated.</dd>
+      <dt>Field of view</dt><dd>How much of the panel is shown: 50, 100 or 200 mm across. The bar on each image is 10 mm.</dd>
+      <dt>Actual size on this screen</dt><dd>Shows the faces at true physical size. If the view does not fit, it is cropped, not shrunk. Untick to scale to fit instead.</dd>
+      <dt>Calibrate screen</dt><dd>Hold a bank card against the screen and drag the slider until the bar matches its long edge. Do this once per screen and browser for accurate actual size.</dd>
+      <dt>Use base colours learned from photos</dt><dd>Swaps the report swatches for colours measured from real samples.</dd>
+      <dt>Save as a planned test</dt><dd>Adds the current recipe to a session as a Planned test.</dd>
+    </dl>`],
+  ['calib', 'Calibration page', `
+    <p>Shows what the app has learned so far.</p>
+    <dl>
+      <dt>Light / dark speckle shown per unit charged</dt><dd>0.5 means half as much of the face shows that speckle as its share of the mix. Higher means more visible.</dd>
+      <dt>Fleck size vs granule</dt><dd>How big visible flecks are compared with the raw granule. Small values mean flecks are smeared or buried.</dd>
+      <dt>Colour strength</dt><dd>How true the fleck colour stays. Low values mean flecks look washed into the base.</dd>
+      <dt>Status</dt><dd>Prior only: no photos yet. Early: one or two photos. Fitted: three or more.</dd>
+      <dt>Measured photos</dt><dd>Every analysed photo with its measured and predicted coverage. Tap one to open it.</dd>
+    </dl>`],
+  ['samples', 'Samples', `
+    <p>Every photo in one place. Filter by session, face, method, test, and whether it has been measured. Unassigned photos can be opened and given a test.</p>`],
+  ['team', 'Team, roles and invites', `
+    <dl>
+      <dt>Admin</dt><dd>Everything, including team, invites and settings.</dd>
+      <dt>Editor</dt><dd>Add and edit sessions, tests and photos, measure photos and vote.</dd>
+      <dt>Viewer</dt><dd>Read only.</dd>
+    </dl>
+    <p>Admins create invite codes on the Team page with a role, number of uses and expiry. Creating a code copies a ready to send message with a link. Opening the link goes straight to Create an account with the code filled in.</p>`],
+  ['settings', 'Settings and account', `
+    <p>Change your password. Admins can edit the base and speckle colour palette, the project name, and copy a backup of the catalogue.</p>`],
+  ['phone', 'Using it on a phone', `
+    <p>The menu sits along the bottom; swipe it sideways to reach Settings. Photos open full screen with a large × to close. Add to Home Screen to open it like an app.</p>`],
+];
+function openHelp(sec) {
+  modal(`<div class="guide"><h2>How to use Speckle Lab</h2><p style="color:var(--muted);margin:0">Tap a topic to expand it.</p>
+    <div class="toc">${GUIDE.map(([id, t]) => `<a href="#" data-gto="${id}">${esc(t)}</a>`).join('')}</div>
+    ${GUIDE.map(([id, t, body], i) => `<details id="g-${id}"${(sec ? id === sec : i === 0) ? ' open' : ''}><summary>${esc(t)}</summary>${body}</details>`).join('')}</div>`);
+  if (sec) requestAnimationFrame(() => { const d = document.getElementById('g-' + sec); if (d) d.scrollIntoView({ block: 'start' }); });
+  $$('[data-gto]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const d = document.getElementById('g-' + a.dataset.gto); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+}
+$('#helpBtn').onclick = () => { const v = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'catalogue'; openHelp({ catalogue: 'catalogue', test: 'test', samples: 'samples', simulator: 'sim', calibration: 'calib', team: 'team', settings: 'settings' }[v]); };
 
 /* ---------- modal helpers ---------- */
 function modal(html, narrow) { $('#mbody').innerHTML = html; $('#mbox').classList.toggle('narrow', !!narrow); $('#modal').classList.remove('hide'); document.body.style.overflow = 'hidden'; }
