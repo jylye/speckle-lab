@@ -319,6 +319,43 @@ footer span:last-child{text-align:right}
 .seg button{border:0;background:#fff;padding:7px 4px;cursor:pointer;font-size:12px;font-weight:600;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .seg button.on{background:var(--yellow)}
 .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 6px}
+#pv{display:none}
+body.printing #pv{display:block;position:relative;z-index:50;background:#e9e9e6;min-height:100vh;padding-bottom:40px}
+body.printing>*:not(#pv):not(#toast){display:none!important}
+.pv-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border-bottom:1.5px solid var(--ink);padding:10px 18px}
+.pv-bar span{color:var(--muted);font-size:13px;flex:1}
+.pv-doc{background:#fff;max-width:210mm;margin:20px auto;padding:16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.12);color:#111;font-size:12px}
+.pv-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#888;font-weight:600}
+.pv-doc h1{font-size:30px;margin:4px 0 6px;font-weight:600}
+.pv-doc h2{font-size:18px;margin:0 0 4px;font-weight:600;border-bottom:1.5px solid #111;padding-bottom:4px}
+.pv-doc h2.lk,.pv-tab tr.lk b{color:#e0177a}
+.pv-meta{color:#666;font-size:11.5px;margin-bottom:8px}
+.pv-notes{margin:6px 0 10px;white-space:pre-wrap;color:#333}
+.pv-sec,.pv-test{margin-top:22px}
+.pv-test{break-inside:avoid-page}
+.pv-tab{width:100%;border-collapse:collapse;font-size:11px}
+.pv-tab th{text-align:left;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1.5px solid #111;padding:5px 6px}
+.pv-tab td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}
+.pv-tab tr{break-inside:avoid}
+.pv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;margin:6px 0 10px;line-height:1.7}
+.pv-imgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pv-imgs.c3{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.pv-imgs figure{margin:0;break-inside:avoid}
+.pv-imgs img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#eee}
+.pv-imgs figcaption{font-size:9.5px;color:#555;margin-top:2px;line-height:1.3}
+.pv-none{color:#999;font-style:italic}
+.pv-foot{margin-top:26px;border-top:1px solid #ccc;padding-top:6px;font-size:10px;color:#888}
+.pv-doc .sw{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media (max-width:700px){.pv-doc{margin:0;padding:18px 14px;box-shadow:none}.pv-imgs{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-two{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body.printing #pv{background:#fff;padding:0}
+  .pv-bar{display:none!important}
+  .pv-doc{box-shadow:none;margin:0;padding:0;max-width:none}
+  .pv-imgs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .pv-two{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 
 <div id="modal" class="modal hide"><div class="mbox" id="mbox"><button class="mclose" id="mclose" aria-label="Close">×</button><div id="mbody"></div></div></div>
@@ -486,7 +523,7 @@ function vCatalogue() {
     return `<section class="sess${shut[se.id] ? ' shut' : ''}" id="s-${esc(se.id)}">
       <div class="sesshead"><button class="sesstog" data-tog="${esc(se.id)}" aria-expanded="${shut[se.id] ? 'false' : 'true'}"><span class="chev">▼</span><h2>${esc(se.name)}</h2></button>
         <span class="meta">${[date, se.location && 'Location: ' + esc(se.location), se.produced ? 'Prototypes: ' + esc(se.produced) : '', tests.length + ' tests'].filter(Boolean).join(' · ')}</span>
-        <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
+        <span class="acts"><button class="btn ghost" data-pdf="${esc(se.id)}" title="Export a PDF summary of this session">Export PDF</button>${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
       <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
       <div class="tests">${tests.map(testCard).join('') || (fl || fm ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
@@ -503,6 +540,49 @@ function vCatalogue() {
   $$('[data-editsess]').forEach((b) => (b.onclick = () => editSession(b.dataset.editsess)));
   $$('[data-sessimg]').forEach((f) => (f.onclick = () => { const [sid, i] = f.dataset.sessimg.split(':'); viewImage(byId('sessions', sid).images[+i]); }));
   if ($('#newSess')) $('#newSess').onclick = () => editSession(null);
+  $$('[data-pdf]').forEach((b) => (b.onclick = () => exportSession(b.dataset.pdf)));
+}
+
+/* ---------- session PDF export (print to PDF) ---------- */
+async function exportSession(id) {
+  const se = byId('sessions', id); if (!se) return;
+  const P = pal(), tests = sorted(D.tests.filter((t) => t.sessionId === id));
+  const loose = D.samples.filter((x) => !x.testId && x.sessionId === id);
+  const fmt = (d) => d ? new Date(d + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const img = (a, cap) => `<figure><img src="${blobUrl(a.asset || a.thumb)}" alt="">${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+  const recipe = (t) => `${swatch(S.baseHex(t, P))}${baseLabel(t)} ${kg(t)}kg` + (t.speckles || []).map((x) => `<br>${swatch(S.speckHex(x, P))}${esc(x.name)} ${esc(x.g)}g`).join('');
+  const votes = (t) => { const c = tally(t); return [c.up ? '👍 ' + c.up : '', c.dn ? '👎 ' + c.dn : ''].filter(Boolean).join(' ') || '—'; };
+  const html = `<div class="pv-bar"><b>${esc(se.name)} · PDF preview</b><span>Choose <b>Save as PDF</b> in the print dialog.</span><button class="btn pink" id="pvPrint">Print / Save PDF</button><button class="btn ghost" id="pvClose">Close</button></div>
+  <div class="pv-doc">
+    <header class="pv-cover">
+      <div class="pv-k">TSA · Noise X Plastic Panel Prototyping</div>
+      <h1>${esc(se.name)}</h1>
+      <div class="pv-meta">${[fmt(se.date), se.location && 'Location: ' + esc(se.location), se.produced ? 'Prototypes: ' + esc(se.produced) : '', tests.length + ' test' + (tests.length === 1 ? '' : 's')].filter(Boolean).join(' · ')}</div>
+      ${se.notes ? `<p class="pv-notes">${esc(se.notes)}</p>` : ''}
+      ${(se.images || []).length ? `<div class="pv-imgs c3">${se.images.map((im) => img(im, esc(im.caption))).join('')}</div>` : ''}
+    </header>
+    ${tests.length ? `<section class="pv-sec"><h2>Summary</h2><table class="pv-tab"><thead><tr><th>Test</th><th>Machine</th><th>Status</th><th>Rating</th><th>Recipe</th><th>Load</th><th>Photos</th></tr></thead><tbody>
+      ${tests.map((t) => `<tr class="${liked(t) ? 'lk' : ''}"><td><b>${esc(t.name)}</b></td><td>${esc(MACHINE[t.machine] || 'Not set')}</td><td>${esc(STATUS[t.status] || t.status)}</td><td>${votes(t)}</td><td>${recipe(t)}</td><td>${loadPct(t)}%</td><td>${samplesOf(t.id).length}</td></tr>`).join('')}
+    </tbody></table></section>` : ''}
+    ${tests.map((t) => { const sm = samplesOf(t.id).sort((a, b) => (a.method || '').localeCompare(b.method || '') || (a.face || '').localeCompare(b.face || ''));
+      return `<section class="pv-test"><h2 class="${liked(t) ? 'lk' : ''}">${esc(t.name)}</h2>
+        <div class="pv-meta">${[esc(MACHINE[t.machine] || 'Machine not set'), esc(STATUS[t.status] || t.status), 'Rating ' + votes(t), loadPct(t) + '% speckle load'].join(' · ')}</div>
+        <div class="pv-two"><div class="pv-rec">${recipe(t)}</div>${t.notes ? `<p class="pv-notes">${esc(t.notes)}</p>` : '<span></span>'}</div>
+        ${sm.length ? `<div class="pv-imgs">${sm.map((x) => img(x, `${esc(FACES[x.face] || x.face || '')}${x.method ? ' · ' + esc(METH[x.method] || x.method) : ''}${x.date ? ' · ' + esc(x.date) : ''}`)).join('')}</div>` : '<p class="pv-none">No photos yet.</p>'}
+      </section>`; }).join('')}
+    ${loose.length ? `<section class="pv-test"><h2>Session photos</h2><div class="pv-imgs">${loose.map((x) => img(x, esc(FACES[x.face] || x.face || ''))).join('')}</div></section>` : ''}
+    <footer class="pv-foot">Exported ${new Date().toLocaleString('en-AU')} by ${esc(D.me.name || '')} · Speckle Lab</footer>
+  </div>`;
+  let pv = document.getElementById('pv'); if (!pv) { pv = document.createElement('div'); pv.id = 'pv'; document.body.appendChild(pv); }
+  pv.innerHTML = html; document.body.classList.add('printing'); window.scrollTo(0, 0);
+  const prevTitle = document.title; document.title = 'Speckle Lab - ' + se.name;
+  const close = () => { document.body.classList.remove('printing'); pv.innerHTML = ''; document.title = prevTitle; };
+  $('#pvClose').onclick = close;
+  $('#pvPrint').onclick = async () => {
+    const b = $('#pvPrint'); b.disabled = true; b.textContent = 'Loading photos…';
+    await Promise.all([...pv.querySelectorAll('img')].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 20000); })));
+    b.disabled = false; b.textContent = 'Print / Save PDF'; window.print();
+  };
 }
 function testCard(t) {
   const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
