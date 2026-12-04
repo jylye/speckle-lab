@@ -257,6 +257,8 @@ async function remove(coll, id) {
 let regMode = false;
 function showAuth(info) {
   $('#app').classList.add('hide'); $('#auth').classList.remove('hide');
+  const jm = location.hash.match(/^#\/join\/([A-Za-z0-9-]+)/);
+  if (jm && !info.needsSetup) { regMode = true; $('[name=invite]').value = decodeURIComponent(jm[1]); }
   const setup = info && info.needsSetup;
   regMode = regMode || setup;
   $$('[data-reg]').forEach((e) => e.classList.toggle('hide', !regMode));
@@ -296,6 +298,7 @@ async function boot() {
   $('#whoName').textContent = D.me.name + ' · ' + D.me.role;
   $$('[data-admin]').forEach((a) => a.classList.toggle('hide', !D.me.admin));
   if (D.settings.project) $('#fProject').textContent = D.settings.project;
+  if (/^#\/join\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#/');
   route();
   clearInterval(boot.t);
   boot.t = setInterval(async () => { if (document.hidden || !$('#modal').classList.contains('hide') || busy) return; try { if (await pull(true)) route(true); } catch (e) {} }, 20000);
@@ -810,6 +813,12 @@ function vCalib() {
 }
 
 /* ---------- team ---------- */
+const joinLink = (code) => location.origin + '/#/join/' + encodeURIComponent(code);
+const shareText = (code) => `You're invited to Speckle Lab.\n\nOpen ${joinLink(code)}\nThen create an account. Your invite code is ${code} (it fills in automatically from the link).`;
+async function copyShare(code) {
+  try { await navigator.clipboard.writeText(shareText(code)); toast('Invite copied: link and code'); }
+  catch (e) { mini(`<p style="margin-top:0">Copy this and send it:</p><textarea style="width:100%;min-height:120px;border:1px solid var(--soft);padding:8px" readonly>${esc(shareText(code))}</textarea>`, () => {}); const ta = $('#mini textarea'); ta.focus(); ta.select(); }
+}
 async function vTeam() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Team');
   if (!D.me.admin) { $('#view').innerHTML = '<p class="empty">Admins only.</p>'; return; }
@@ -824,13 +833,13 @@ async function vTeam() {
     <div class="filters"><input id="ivL" placeholder="Label, e.g. Melro team" style="border:1px solid var(--soft);padding:6px"><select id="ivR">${ro('editor')}</select>
       <label style="font-size:12.5px">Uses <input id="ivM" type="number" min="1" max="100" value="1" style="width:56px;border:1px solid var(--soft);padding:5px"></label>
       <label style="font-size:12.5px">Expires in days <input id="ivD" type="number" min="0" max="365" value="14" style="width:60px;border:1px solid var(--soft);padding:5px"></label><button class="btn dark" id="ivGo">Create code</button></div>
-    <table class="tbl"><tr><th>Code</th><th>Label</th><th>Role</th><th class="n">Used</th><th>Expires</th><th></th></tr>${inv.map((i) => `<tr><td><b>${esc(i.code)}</b> <button class="link" data-copy="${esc(i.code)}">Copy</button></td><td>${esc(i.label)}</td><td>${esc(i.role)}</td><td class="n">${i.used} / ${i.max}</td><td>${i.exp ? new Date(i.exp).toLocaleDateString('en-AU') : 'Never'}</td><td><button class="link" data-del="${esc(i.code)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">No codes yet.</td></tr>'}</table>
+    <table class="tbl"><tr><th>Code</th><th>Label</th><th>Role</th><th class="n">Used</th><th>Expires</th><th></th></tr>${inv.map((i) => `<tr><td><b>${esc(i.code)}</b><br><button class="link" data-copy="${esc(i.code)}">Copy invite</button> · <a href="${esc(joinLink(i.code))}" target="_blank" rel="noopener" style="font-size:13px">Link</a></td><td>${esc(i.label)}</td><td>${esc(i.role)}</td><td class="n">${i.used} / ${i.max}</td><td>${i.exp ? new Date(i.exp).toLocaleDateString('en-AU') : 'Never'}</td><td><button class="link" data-del="${esc(i.code)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">No codes yet.</td></tr>'}</table>
   </div>`;
   $$('[data-role]').forEach((s) => (s.onchange = async () => { try { if (!s.value) await api('/members/' + s.dataset.role, { method: 'DELETE' }); else await api('/members/' + s.dataset.role, { method: 'PUT', json: { role: s.value } }); toast('Updated'); vTeam(); } catch (e) { toast(e.message); } }));
   $$('[data-rm]').forEach((b) => (b.onclick = () => confirmBox('Remove this person’s access? They are signed out straight away.', async () => { await api('/members/' + b.dataset.rm, { method: 'DELETE' }); vTeam(); })));
   $$('[data-del]').forEach((b) => (b.onclick = async () => { await api('/invites/' + b.dataset.del, { method: 'DELETE' }); vTeam(); }));
-  $$('[data-copy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast('Copy blocked: select the code instead'); } }));
-  $('#ivGo').onclick = async () => { const r = await api('/invites', { method: 'POST', json: { label: $('#ivL').value, role: $('#ivR').value, max: $('#ivM').value, days: $('#ivD').value } }); toast('Created ' + r.code); vTeam(); };
+  $$('[data-copy]').forEach((b) => (b.onclick = () => copyShare(b.dataset.copy)));
+  $('#ivGo').onclick = async () => { const r = await api('/invites', { method: 'POST', json: { label: $('#ivL').value, role: $('#ivR').value, max: $('#ivM').value, days: $('#ivD').value } }); await vTeam(); copyShare(r.code); };
 }
 
 /* ---------- settings ---------- */
