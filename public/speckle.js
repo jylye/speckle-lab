@@ -11,7 +11,6 @@
     single: { label: 'Single axis', prior: { size: 0.2, covL: 0.3, covD: 0.3, alpha: 0.4 } },
     multinon: { label: 'Multi axis, non-mixed', prior: { size: 0.16, covL: 0.25, covD: 0.25, alpha: 0.35 } },
     multimix: { label: 'Multi axis, pre-mixed', prior: { size: 0.2, covL: 0.75, covD: 0.75, alpha: 0.45 } },
-    twoshot: { label: 'Two-shot', prior: { size: 0.9, covL: 1, covD: 1, alpha: 0.95 } },
     internal: { label: 'Internal face', prior: { size: 1, covL: 2, covD: 2, alpha: 1 } },
   };
   const PRIOR_WEIGHT = 1; // the prior counts as one sample; real photos outweigh it quickly

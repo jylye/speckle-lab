@@ -220,7 +220,7 @@ const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6))).map((x) => x.toString(16).padStart(2, '0')).join('');
 const FACES = { prototype: 'Prototype', external: 'External Face', internal: 'Internal Face', overview: 'Overview' };
-const METH = { single: 'Single axis', multinon: 'Multi axis, non-mixed', multimix: 'Multi axis, pre-mixed', twoshot: 'Two-shot', other: 'Other / not recorded' };
+const METH = { single: 'Single axis', multinon: 'Multi axis, non-mixed', multimix: 'Multi axis, pre-mixed', other: 'Other / not recorded' };
 const STATUS = { trialled: 'Trialled', selected: 'Selected', planned: 'Planned', rejected: 'Rejected', reference: 'Reference' };
 let D = { sessions: [], tests: [], samples: [], settings: {}, me: null, people: {}, stamp: '' };
 let MODEL = {}, LEARNED = {};
@@ -449,7 +449,7 @@ function vTest(id) {
   const sm = samplesOf(t.id);
   const groups = {};
   sm.forEach((s) => { const k = s.method || 'other'; (groups[k] = groups[k] || []).push(s); });
-  const order = ['single', 'multinon', 'multimix', 'twoshot', 'other'];
+  const order = ['single', 'multinon', 'multimix', 'other'];
   const mine = (t.votes || {})[D.me.id] || 0, vc = tally(t);
   const voters = (n) => Object.entries(t.votes || {}).filter(([, v]) => v === n).map(([u]) => D.people[u] || (u === D.me.id ? D.me.name : 'Someone')).join(', ');
   $('#view').innerHTML = `<button class="tclose" id="tClose" title="Close" aria-label="Close">×</button><div class="tgrid">
@@ -475,7 +475,7 @@ function vTest(id) {
     </div></div>`;
   renderRecipe(t, ed);
   const sims = $('#sims');
-  ['single', 'multinon', 'multimix', 'twoshot', 'internal'].forEach((k) => {
+  ['single', 'multinon', 'multimix', 'internal'].forEach((k) => {
     const d = document.createElement('div');
     d.innerHTML = `<canvas width="300" height="300"></canvas><div class="lab">${esc(k === 'internal' ? 'Internal face' : 'External · ' + S.METHODS[k].label)}<small>${MODEL[k].n} sample${MODEL[k].n === 1 ? '' : 's'} · ${MODEL[k].status === 'prior' ? 'prior only' : MODEL[k].status}</small></div>`;
     sims.appendChild(d);
@@ -765,7 +765,7 @@ function vSim(tid) {
     <div class="row"><b></b><span><button class="link" id="siAdd">+ Add speckle</button></span></div>
     <div class="row"><b>Load</b><span>${loadPct(t)}%</span></div>
     <div class="lbl">External face method</div>
-    <div class="seg">${['single', 'multinon', 'multimix', 'twoshot'].map((k) => `<button data-k="${k}" class="${k === SIM.key ? 'on' : ''}">${esc(S.METHODS[k].label.replace('Multi axis, ', 'Multi · '))}</button>`).join('')}</div>
+    <div class="seg" style="grid-template-columns:repeat(3,1fr)">${['single', 'multinon', 'multimix'].map((k) => `<button data-k="${k}" class="${k === SIM.key ? 'on' : ''}">${esc(S.METHODS[k].label.replace('Multi axis, ', 'Multi · '))}</button>`).join('')}</div>
     <p style="font-size:12px;color:#555">${statusChip(M.status)} ${M.n ? `Learned from ${M.n} measured photo${M.n > 1 ? 's' : ''}.` : 'No measured photos yet: using the starting estimate.'}</p>
     <div class="lbl">Field of view</div>
     <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[50, 100, 200].map((f) => `<button data-fov="${f}" class="${f === SIM.fov ? 'on' : ''}">${f} mm</button>`).join('')}</div>
