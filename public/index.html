@@ -200,7 +200,8 @@ footer span:last-child{text-align:right}
 .tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
 .simwrap{display:grid;grid-template-columns:400px minmax(0,1fr);gap:26px}
 @media (max-width:900px){.simwrap{grid-template-columns:1fr}}
-.simfaces{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.simfaces{display:flex;gap:16px;align-items:flex-start}
+.simfaces figure{flex:0 0 auto;min-width:0}
 .simfaces canvas{width:100%;aspect-ratio:1;display:block}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink)}
 .seg button{border:0;background:#fff;padding:7px 4px;cursor:pointer;font-size:12px;font-weight:600;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
@@ -785,7 +786,7 @@ function vSim(tid) {
     let cssW, fov;
     if (SIM.real) { const k = pxmm(); cssW = Math.min(avail, SIM.fov * k); fov = cssW / k; }
     else { cssW = avail; fov = SIM.fov; }
-    cvs.forEach((c) => { c.style.width = cssW + 'px'; c.style.height = cssW + 'px'; c.width = c.height = Math.round(cssW * dpr); });
+    cvs.forEach((c) => { c.parentElement.style.width = cssW + 'px'; c.style.width = cssW + 'px'; c.style.height = cssW + 'px'; c.width = c.height = Math.round(cssW * dpr); });
     S.render(cvs[0], t, factors('internal'), fov, P, { key: 'internal' }); S.render(cvs[1], t, factors(SIM.key), fov, P, { key: SIM.key });
     $$('.fovnote').forEach((n) => (n.textContent = SIM.real ? `Actual size · ${fov.toFixed(0)} mm across${fov < SIM.fov - 0.5 ? ' (cropped to fit the screen)' : ''}` : `Scaled to fit · ${fov} mm across`));
   };
