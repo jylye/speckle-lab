@@ -4,6 +4,8 @@
   const BASES = { 'Clay Pipe': '#D9C7B5', 'Toffee Fingers': '#B19C88', 'Clay Dust': '#968476', 'Nile Clay': '#8A7F73', 'Beige': '#CDBB9F', 'Terracotta (ref)': '#B5654F' };
   const SPECKLES = { 'Black': '#1f1d1b', 'White': '#f1eee8', 'Terrain': '#74473a', 'Nile Clay': '#8A7F73', 'Clay Pipe': '#D9C7B5', 'Toffee Fingers': '#B19C88', 'Natural': '#e2dac8', 'Beige': '#CDBB9F' };
 
+  const baseG = (t) => Math.max(1, (+t.baseKg || 1) * 1000);
+
   // Methods for the external face, plus the internal face. Priors are the starting factors before any photos.
   const METHODS = {
     single: { label: 'Single axis', prior: { size: 0.2, covL: 0.3, covD: 0.3, alpha: 0.4 } },
@@ -131,7 +133,7 @@
   function speckHex(s, pal) { return s.color || ((pal && pal.speckles) || SPECKLES)[s.name] || SPECKLES[s.name] || '#777'; }
   function classes(test, pal) {
     const bL = Lstar(baseHex(test, pal));
-    const tot = 1000 + (test.speckles || []).reduce((a, s) => a + (+s.g || 0), 0);
+    const bg = baseG(test), tot = bg + (test.speckles || []).reduce((a, s) => a + (+s.g || 0), 0);
     let mL = 0, mD = 0, szW = 0, szG = 0, cL = 0, cD = 0;
     (test.speckles || []).forEach((s) => {
       const g = +s.g || 0; if (!g) return;
@@ -139,7 +141,7 @@
       if (dl > 5) { mL += g; cL += g * dl; } else if (dl < -5) { mD += g; cD += g * -dl; } else return;
       szW += g * (+s.size || 1.2); szG += g;
     });
-    return { massL: mL / tot, massD: mD / tot, size: szG ? szW / szG : 1.2, dLlight: mL ? cL / mL : 0, dLdark: mD ? cD / mD : 0, load: (tot - 1000) / 10 };
+    return { massL: mL / tot, massD: mD / tot, size: szG ? szW / szG : 1.2, dLlight: mL ? cL / mL : 0, dLdark: mD ? cD / mD : 0, load: ((tot - bg) / bg) * 100 };
   }
 
   /* ---------- calibration model ---------- */
@@ -226,7 +228,7 @@
     }
     const g = Math.min(120000, A * 0.12);
     for (let i = 0; i < g; i++) { ctx.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.05)'; ctx.fillRect(R() * W, R() * H, 1.2, 1.2); }
-    const tot = 1000 + (test.speckles || []).reduce((s, x) => s + (+x.g || 0), 0);
+    const tot = baseG(test) + (test.speckles || []).reduce((s, x) => s + (+x.g || 0), 0);
     const bc = hex2rgb(baseHex(test, P)), bL = Lstar(rgb2hex(bc));
     (test.speckles || []).forEach((s) => {
       const gr = +s.g || 0; if (!gr) return;
@@ -244,5 +246,5 @@
     }
   }
 
-  G.Speckle = { BASES, SPECKLES, METHODS, PRIOR_WEIGHT, DELTA, hex2rgb, rgb2hex, Lstar, analyse, classes, sampleRatios, fit, learnedBases, render, baseHex, speckHex };
+  G.Speckle = { BASES, SPECKLES, baseG, METHODS, PRIOR_WEIGHT, DELTA, hex2rgb, rgb2hex, Lstar, analyse, classes, sampleRatios, fit, learnedBases, render, baseHex, speckHex };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

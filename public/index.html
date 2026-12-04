@@ -144,6 +144,7 @@ footer span:last-child{text-align:right}
 .sprow input[type=number]::-webkit-inner-spin-button,.sprow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .sphead{display:grid;grid-template-columns:22px minmax(90px,1fr) 72px 14px;gap:4px;font-size:10.5px;color:var(--muted);text-align:right}
 .recipe input[type=checkbox]{width:auto}
+.recipe input:disabled,.recipe select:disabled{background:var(--panel);color:#555}
 .sprow input[type=color]{width:22px;height:22px;padding:0;border:1px solid var(--soft)}
 .x{border:0;background:none;cursor:pointer;color:var(--muted);font-size:16px;padding:0}
 .sw{display:inline-block;width:11px;height:11px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;margin-right:4px}
@@ -332,10 +333,13 @@ function swatch(hex) { return `<i class="sw" style="background:${esc(hex)}"></i>
 function baseLabel(t) { return t.baseB ? `${esc(t.baseA)} ${100 - (t.blend || 50)}% + ${esc(t.baseB)} ${t.blend || 50}%` : esc(t.baseA || 'Not set'); }
 function recipeRows(t) {
   const P = pal();
-  return `<div><b>Base Colour:</b> <span>${swatch(S.baseHex(t, P))}${baseLabel(t)} 1kg</span></div>` +
+  return `<div><b>Base Colour:</b> <span>${swatch(S.baseHex(t, P))}${baseLabel(t)} ${kg(t)}kg</span></div>` +
     (t.speckles || []).map((s) => `<div><b>Speckle:</b> <span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('');
 }
-function loadPct(t) { return ((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / 10).toFixed(1); }
+const kg = (t) => +(+t.baseKg || 1).toFixed(3);
+function loadPct(t) { return (((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / (kg(t) * 1000)) * 100).toFixed(1); }
+const LOCKED = ['selected', 'trialled', 'rejected', 'reference'];
+const locked = (t) => LOCKED.includes(t.status);
 function tally(t) { const v = Object.values(t.votes || {}); return { up: v.filter((x) => x > 0).length, dn: v.filter((x) => x < 0).length }; }
 const liked = (t) => { const c = tally(t); return c.up > 0 && c.up > c.dn; };
 function voteTag(t) { const c = tally(t); return c.up || c.dn ? `<span class="vt">${c.up ? `<span class="up">👍 ${c.up}</span>` : ''}${c.up && c.dn ? ' ' : ''}${c.dn ? `<span class="dn">👎 ${c.dn}</span>` : ''}</span>` : ''; }
@@ -430,7 +434,7 @@ function editSession(id) {
 }
 async function newTest(sessionId, from) {
   const n = D.tests.filter((t) => t.sessionId === sessionId).length + 1;
-  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
+  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseKg: 1, baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
   await save('tests', t);
   location.hash = '#/test/' + t.id;
 }
@@ -495,27 +499,31 @@ function renderRecipe(t, ed) {
   const sopts = (v) => Object.keys(P.speckles).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option${P.speckles[v] ? '' : ' selected'}>Custom</option>`;
   if (!ed) {
     el.innerHTML = `<div class="row"><b>Status</b><span>${esc(STATUS[t.status] || t.status)}</span></div>
-      <div class="row"><b>Base Colour</b><span>${swatch(S.baseHex(t, P))}${baseLabel(t)} 1kg</span></div>
+      <div class="row"><b>Base Colour</b><span>${swatch(S.baseHex(t, P))}${baseLabel(t)} ${kg(t)}kg</span></div>
       ${(t.speckles || []).map((s) => `<div class="row"><b>Speckle</b><span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('')}
       <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
     return;
   }
+  const lk = locked(t), dis = lk ? 'disabled' : '';
   el.innerHTML = `<div class="row"><b>Name</b><input id="rName" value="${esc(t.name)}"></div>
     <div class="row"><b>Session</b><select id="rSess">${sorted(D.sessions).map((s) => `<option value="${esc(s.id)}"${s.id === t.sessionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
     <div class="row"><b>Status</b><select id="rStat">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === t.status ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="row"><b>Base Colour</b><select id="rBaseA">${bopts(t.baseA)}</select></div>
-    <div class="row"><b>Blend with</b><select id="rBaseB"><option value="">None</option>${bopts(t.baseB)}</select></div>
-    ${t.baseB ? `<div class="row"><b>Second base %</b><input id="rBlend" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
-    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>g per kg</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}">
-      <input type="color" value="${esc(S.speckHex(s, P))}" title="Colour"><select>${sopts(s.name)}</select>
-      <input type="number" min="0" step="1" value="${esc(s.g)}" title="Grams per 1kg base"><button class="x" title="Remove">×</button></div></div>`).join('')}
-    <div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button></span></div>
+    ${lk ? `<div class="help" style="margin:0">Recipe locked: this test is ${esc((STATUS[t.status] || t.status).toLowerCase())}. Set status to Planned to edit, or Duplicate to try a variant.</div>` : ''}
+    <div class="row"><b>Base Colour</b><select id="rBaseA" ${dis}>${bopts(t.baseA)}</select></div>
+    <div class="row"><b>Base weight</b><span style="display:flex;gap:6px;align-items:center"><input id="rKg" type="number" min="0.1" step="0.1" value="${kg(t)}" style="width:90px;text-align:right" ${dis}> kg</span></div>
+    <div class="row"><b>Blend with</b><select id="rBaseB" ${dis}><option value="">None</option>${bopts(t.baseB)}</select></div>
+    ${t.baseB ? `<div class="row"><b>Second base %</b><input id="rBlend" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}" ${dis}></div>` : ''}
+    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>grams</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}">
+      <input type="color" value="${esc(S.speckHex(s, P))}" title="Colour" ${dis}><select ${dis}>${sopts(s.name)}</select>
+      <input type="number" min="0" step="1" value="${esc(s.g)}" title="Grams" ${dis}><button class="x" title="Remove" ${lk ? 'style="visibility:hidden" disabled' : ''}>×</button></div></div>`).join('')}
+    ${lk ? '' : '<div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button></span></div>'}
     <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
   const commit = (rerender) => save('tests', t).then(() => { if (rerender) vTest(t.id); else toast('Saved'); }).catch((e) => toast(e.message));
   $('#rName').onchange = (e) => { t.name = e.target.value.trim() || t.name; $('#tName').textContent = t.name; commit(); };
   $('#rSess').onchange = (e) => { t.sessionId = e.target.value; commit(true); };
   $('#rStat').onchange = (e) => { t.status = e.target.value; commit(true); };
   $('#rBaseA').onchange = (e) => { t.baseA = e.target.value; commit(true); };
+  $('#rKg').onchange = (e) => { t.baseKg = Math.max(0.1, +e.target.value || 1); commit(true); };
   $('#rBaseB').onchange = (e) => { t.baseB = e.target.value; commit(true); };
   if ($('#rBlend')) $('#rBlend').onchange = (e) => { t.blend = Math.max(5, Math.min(95, +e.target.value || 50)); commit(true); };
   $$('.sprow').forEach((row) => {
@@ -526,7 +534,7 @@ function renderRecipe(t, ed) {
     g.onchange = () => { s.g = Math.max(0, +g.value || 0); commit(true); };
     x.onclick = () => { t.speckles.splice(+row.dataset.i, 1); commit(true); };
   });
-  $('#rAdd').onclick = () => { t.speckles.push({ name: 'White', g: 50, size: 1.2 }); commit(true); };
+  if ($('#rAdd')) $('#rAdd').onclick = () => { if (locked(t)) return; t.speckles.push({ name: 'White', g: 50, size: 1.2 }); commit(true); };
 }
 
 /* ---------- photo upload ---------- */
@@ -748,11 +756,12 @@ function vSim(tid) {
   $('#view').innerHTML = `<div class="simwrap"><div class="recipe">
     <div class="lbl" style="margin-top:0">Start from a test</div>
     <select id="siT" style="width:100%;border:1px solid var(--soft);padding:6px">${sorted(D.sessions).map((se) => `<optgroup label="${esc(se.name)}">${sorted(D.tests.filter((x) => x.sessionId === se.id)).map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.name)}${liked(x) ? ' ★' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
-    <div class="lbl">Recipe (per 1kg base)</div>
+    <div class="lbl">Recipe</div>
     <div class="row"><b>Base Colour</b><select id="siA">${bopts(t.baseA)}</select></div>
+    <div class="row"><b>Base weight</b><span style="display:flex;gap:6px;align-items:center"><input id="siKg" type="number" min="0.1" step="0.1" value="${kg(t)}" style="width:90px;text-align:right"> kg</span></div>
     <div class="row"><b>Blend with</b><select id="siB"><option value="">None</option>${bopts(t.baseB)}</select></div>
     ${t.baseB ? `<div class="row"><b>Second base %</b><input id="siBl" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
-    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>g per kg</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}"><input type="color" value="${esc(S.speckHex(s, P))}"><select>${sopts(s.name)}</select><input type="number" min="0" step="1" value="${esc(s.g)}"><button class="x">×</button></div></div>`).join('')}
+    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>grams</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}"><input type="color" value="${esc(S.speckHex(s, P))}"><select>${sopts(s.name)}</select><input type="number" min="0" step="1" value="${esc(s.g)}"><button class="x">×</button></div></div>`).join('')}
     <div class="row"><b></b><span><button class="link" id="siAdd">+ Add speckle</button></span></div>
     <div class="row"><b>Load</b><span>${loadPct(t)}%</span></div>
     <div class="lbl">External face method</div>
@@ -785,6 +794,7 @@ function vSim(tid) {
   const re = () => vSim();
   $('#siT').onchange = (e) => { SIM.t = JSON.parse(JSON.stringify(byId('tests', e.target.value))); re(); };
   $('#siA').onchange = (e) => { t.baseA = e.target.value; re(); };
+  $('#siKg').onchange = (e) => { t.baseKg = Math.max(0.1, +e.target.value || 1); re(); };
   $('#siB').onchange = (e) => { t.baseB = e.target.value; re(); };
   if ($('#siBl')) $('#siBl').onchange = (e) => { t.blend = +e.target.value || 50; re(); };
   $$('.sprow').forEach((row) => { const s = t.speckles[+row.dataset.i]; const [col, sel, g, x] = row.children;
