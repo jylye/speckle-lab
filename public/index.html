@@ -103,6 +103,8 @@ footer span:last-child{text-align:right}
 .strip figcaption{font-size:11px;color:var(--muted);max-width:180px}
 .tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 22px}
 .tcard{cursor:pointer;text-decoration:none;display:block}
+.tcard h3 .vt{font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
+.vt .up{color:var(--green)}.vt .dn{color:var(--pink)}
 .tcard h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:-.01em}
 .tcard.selected h3,.pinktxt{color:var(--pink)}
 .tcard.planned h3{color:var(--muted)}
@@ -121,6 +123,12 @@ footer span:last-child{text-align:right}
 
 <style>
 /* test page */
+.tclose{position:fixed;right:22px;top:72px;z-index:15;width:40px;height:40px;border:1.5px solid var(--ink);background:#fff;font-size:24px;line-height:1;cursor:pointer}
+.votes{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.vbtn{border:1.5px solid var(--ink);background:#fff;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;display:flex;gap:6px;align-items:center}
+.vbtn.on.up{background:var(--green);border-color:var(--green);color:#fff}
+.vbtn.on.dn{background:var(--pink);border-color:var(--pink);color:#fff}
+.vbtn:disabled{opacity:.5;cursor:default}
 .tgrid{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:34px}
 @media (max-width:900px){.tgrid{grid-template-columns:1fr}}
 .recipe .row{border-top:1.5px solid var(--ink);padding:6px;display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:center;font-size:13px}
@@ -309,6 +317,8 @@ function recipeRows(t) {
     (t.speckles || []).map((s) => `<div><b>Speckle:</b> <span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('');
 }
 function loadPct(t) { return ((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / 10).toFixed(1); }
+function tally(t) { const v = Object.values(t.votes || {}); return { up: v.filter((x) => x > 0).length, dn: v.filter((x) => x < 0).length }; }
+function voteTag(t) { const c = tally(t); return c.up || c.dn ? `<span class="vt">${c.up ? `<span class="up">👍 ${c.up}</span>` : ''}${c.up && c.dn ? ' ' : ''}${c.dn ? `<span class="dn">👎 ${c.dn}</span>` : ''}</span>` : ''; }
 function samplesOf(tid) { return D.samples.filter((s) => s.testId === tid); }
 function statusChip(st) { return st === 'fitted' ? '<span class="chip g">Fitted</span>' : st === 'early' ? '<span class="chip p">Early</span>' : '<span class="chip m">Prior only</span>'; }
 function factors(key) { const m = MODEL[key]; return m ? { size: m.size, covL: m.covL, covD: m.covD, alpha: m.alpha } : S.METHODS[key].prior; }
@@ -327,8 +337,10 @@ function vCatalogue() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Catalogue');
   const ed = canEdit();
   const unassigned = D.samples.filter((s) => !s.testId);
-  $('#view').innerHTML = sorted(D.sessions).map((se) => {
-    const tests = sorted(D.tests.filter((t) => t.sessionId === se.id));
+  const fl = vCatalogue.f || '';
+  const keep = (t) => { const c = tally(t); return !fl || (fl === 'up' ? c.up > c.dn : fl === 'dn' ? c.dn > c.up : !c.up && !c.dn); };
+  $('#view').innerHTML = `<div class="filters"><select id="vf"><option value="">All tests</option><option value="up"${fl === 'up' ? ' selected' : ''}>Liked</option><option value="dn"${fl === 'dn' ? ' selected' : ''}>Disliked</option><option value="none"${fl === 'none' ? ' selected' : ''}>Not rated yet</option></select></div>` + sorted(D.sessions).map((se) => {
+    const tests = sorted(D.tests.filter((t) => t.sessionId === se.id && keep(t)));
     const date = se.date ? new Date(se.date + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     return `<section class="sess" id="s-${esc(se.id)}">
       <div class="sesshead"><h2>${esc(se.name)}</h2>
@@ -336,10 +348,11 @@ function vCatalogue() {
         <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
       ${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-      <div class="tests">${tests.map(testCard).join('') || '<div class="empty">No tests yet.</div>'}</div>
+      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
   (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a test. Open one to assign it.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
+  $('#vf').onchange = (e) => { vCatalogue.f = e.target.value; vCatalogue(); };
   $$('[data-test]').forEach((el) => (el.onclick = () => (location.hash = '#/test/' + el.dataset.test)));
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
   $$('[data-newtest]').forEach((b) => (b.onclick = () => newTest(b.dataset.newtest)));
@@ -350,7 +363,7 @@ function vCatalogue() {
 function testCard(t) {
   const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
   return `<a class="tcard ${esc(t.status)}" data-test="${esc(t.id)}">
-    <h3>${esc(t.name)}</h3>
+    <h3>${esc(t.name)}${voteTag(t)}</h3>
     <div class="rows">${recipeRows(t)}</div>
     <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
   </a>`;
@@ -411,9 +424,13 @@ function vTest(id) {
   const groups = {};
   sm.forEach((s) => { const k = s.method || 'other'; (groups[k] = groups[k] || []).push(s); });
   const order = ['single', 'multinon', 'multimix', 'twoshot', 'other'];
-  $('#view').innerHTML = `<div class="tgrid">
+  const mine = (t.votes || {})[D.me.id] || 0, vc = tally(t);
+  const voters = (n) => Object.entries(t.votes || {}).filter(([, v]) => v === n).map(([u]) => D.people[u] || (u === D.me.id ? D.me.name : 'Someone')).join(', ');
+  $('#view').innerHTML = `<button class="tclose" id="tClose" title="Close" aria-label="Close">×</button><div class="tgrid">
     <div>
       <h2 style="margin:0 0 8px;font-size:30px;font-weight:600" class="${t.status === 'selected' ? 'pinktxt' : ''}" id="tName">${esc(t.name)}</h2>
+      <div class="votes"><button class="vbtn up ${mine > 0 ? 'on' : ''}" data-vote="1" ${ed ? '' : 'disabled'} title="${esc(voters(1))}">👍 Like <span>${vc.up || ''}</span></button>
+        <button class="vbtn dn ${mine < 0 ? 'on' : ''}" data-vote="-1" ${ed ? '' : 'disabled'} title="${esc(voters(-1))}">👎 Dislike <span>${vc.dn || ''}</span></button></div>
       <div class="recipe" id="recipe"></div>
       <div class="lbl">Notes</div>
       ${ed ? `<textarea id="tNotes" style="width:100%;min-height:90px;border:1px solid var(--soft);padding:8px">${esc(t.notes)}</textarea>` : `<p>${esc(t.notes) || '<span style="color:var(--muted)">None</span>'}</p>`}
@@ -439,7 +456,9 @@ function vTest(id) {
     const cv = d.querySelector('canvas'); lazyRender(cv, () => S.render(cv, t, factors(k), 50, P, { key: k }));
   });
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+  $('#tClose').onclick = () => { location.hash = '#/'; setTimeout(() => { const el = document.getElementById('s-' + t.sessionId); if (el) el.scrollIntoView(); }, 50); };
   if (!ed) return;
+  $$('[data-vote]').forEach((b) => (b.onclick = () => { const v = +b.dataset.vote; t.votes = Object.assign({}, t.votes); if (t.votes[D.me.id] === v) delete t.votes[D.me.id]; else t.votes[D.me.id] = v; save('tests', t).then(() => vTest(t.id)).catch((e) => toast(e.message)); }));
   $('#tNotes').onchange = () => { t.notes = $('#tNotes').value; save('tests', t).then(() => toast('Saved')); };
   $('#addPhoto').onclick = () => addPhotos(t.id);
   $('#dupTest').onclick = () => { const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned'; newTest(t.sessionId, c); };
@@ -669,7 +688,7 @@ function modal(html, narrow) { $('#mbody').innerHTML = html; $('#mbox').classLis
 function closeModal() { $('#modal').classList.add('hide'); document.body.style.overflow = ''; $('#mbody').innerHTML = ''; }
 $('#mclose').onclick = closeModal;
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').classList.contains('hide') && !$('#mini')) closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || $('#mini')) return; if (!$('#modal').classList.contains('hide')) closeModal(); else if ($('#tClose')) $('#tClose').click(); });
 function mini(html, onok) {
   const d = document.createElement('div'); d.id = 'mini'; d.className = 'modal'; d.style.zIndex = 60;
   d.innerHTML = `<div class="mbox narrow">${html}<p style="display:flex;gap:8px;margin-bottom:0"><button class="btn dark" data-ok>OK</button><button class="btn" data-no>Cancel</button></p></div>`;
