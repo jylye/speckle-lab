@@ -208,6 +208,9 @@ footer span:last-child{text-align:right}
 .tcard{cursor:pointer;text-decoration:none;display:block}
 .tcard h3 .vt{font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
 .vt .up{color:var(--green)}.vt .dn{color:var(--pink)}
+.mtag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;margin:0 0 8px;border:1px solid currentColor}
+.mtag.rnd{color:#2f6f9f}.mtag.ottoman{color:#8a5a2b}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
 .tcard h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:-.01em}
 .tcard.liked h3,.pinktxt{color:var(--pink)}
 .tcard.planned h3{color:var(--muted)}
@@ -331,6 +334,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6))).map((x) => x.toString(16).padStart(2, '0')).join('');
 const FACES = { prototype: 'Prototype', external: 'External Face', internal: 'Internal Face', overview: 'Overview' };
 const METH = { single: 'Single axis', multinon: 'Multi axis, non-mixed', multimix: 'Multi axis, pre-mixed', other: 'Other / not recorded' };
+const MACHINE = { rnd: 'R+D machine', ottoman: 'Ottoman' };
+const mchTag = (t) => t.machine && MACHINE[t.machine] ? `<span class="mtag ${esc(t.machine)}">${esc(MACHINE[t.machine])}</span>` : '';
 const STATUS = { trialled: 'Trialled', selected: 'Selected', planned: 'Planned', rejected: 'Rejected', reference: 'Reference' };
 let D = { sessions: [], tests: [], samples: [], settings: {}, me: null, people: {}, stamp: '' };
 let MODEL = {}, LEARNED = {};
@@ -473,8 +478,9 @@ function vCatalogue() {
   const unassigned = D.samples.filter((s) => !s.testId && !(s.sessionId && byId('sessions', s.sessionId)));
   const fl = vCatalogue.f || '';
   let shut = {}; try { shut = JSON.parse(localStorage.getItem('sl_shut') || '{}'); } catch (e) {}
-  const keep = (t) => { const c = tally(t); return !fl || (fl === 'up' ? c.up > c.dn : fl === 'dn' ? c.dn > c.up : !c.up && !c.dn); };
-  $('#view').innerHTML = `<div class="filters"><select id="vf"><option value="">All tests</option><option value="up"${fl === 'up' ? ' selected' : ''}>Liked</option><option value="dn"${fl === 'dn' ? ' selected' : ''}>Disliked</option><option value="none"${fl === 'none' ? ' selected' : ''}>Not rated yet</option></select></div>` + sorted(D.sessions).map((se) => {
+  const fm = vCatalogue.m || '';
+  const keep = (t) => { const c = tally(t); return (!fm || (fm === 'none' ? !MACHINE[t.machine] : t.machine === fm)) && (!fl || (fl === 'up' ? c.up > c.dn : fl === 'dn' ? c.dn > c.up : !c.up && !c.dn)); };
+  $('#view').innerHTML = `<div class="filters"><select id="vf"><option value="">All tests</option><option value="up"${fl === 'up' ? ' selected' : ''}>Liked</option><option value="dn"${fl === 'dn' ? ' selected' : ''}>Disliked</option><option value="none"${fl === 'none' ? ' selected' : ''}>Not rated yet</option></select><select id="vm"><option value="">All machines</option>${Object.entries(MACHINE).map(([k, v]) => `<option value="${k}"${fm === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}<option value="none"${fm === 'none' ? ' selected' : ''}>No machine set</option></select></div>` + sorted(D.sessions).map((se) => {
     const tests = sorted(D.tests.filter((t) => t.sessionId === se.id && keep(t)));
     const date = se.date ? new Date(se.date + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     return `<section class="sess${shut[se.id] ? ' shut' : ''}" id="s-${esc(se.id)}">
@@ -483,13 +489,14 @@ function vCatalogue() {
         <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
       <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-      <div class="tests">${tests.map(testCard).join('') || (fl ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
+      <div class="tests">${tests.map(testCard).join('') || (fl || fm ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
       ${(() => { const loose = D.samples.filter((x) => !x.testId && x.sessionId === se.id); return loose.length ? `<div class="h3">Session photos<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${loose.length}</span></div><div class="grid">${loose.map(sampleCard).join('')}</div>` : ''; })()}</div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
   (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a session or test. Select them in Samples to assign.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
   $$('[data-tog]').forEach((b) => (b.onclick = () => { const id = b.dataset.tog, sec = document.getElementById('s-' + id); const on = !sec.classList.contains('shut'); sec.classList.toggle('shut', on); b.setAttribute('aria-expanded', String(!on)); if (on) shut[id] = 1; else delete shut[id]; try { localStorage.setItem('sl_shut', JSON.stringify(shut)); } catch (e) {} }));
   $('#vf').onchange = (e) => { vCatalogue.f = e.target.value; vCatalogue(); };
+  $('#vm').onchange = (e) => { vCatalogue.m = e.target.value; vCatalogue(); };
   $$('[data-test]').forEach((el) => (el.onclick = () => (location.hash = '#/test/' + el.dataset.test)));
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
   $$('[data-newtest]').forEach((b) => (b.onclick = () => newTest(b.dataset.newtest)));
@@ -500,7 +507,7 @@ function vCatalogue() {
 function testCard(t) {
   const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
   return `<a class="tcard ${esc(t.status)}${liked(t) ? ' liked' : ''}" data-test="${esc(t.id)}">
-    <h3>${esc(t.name)}${voteTag(t)}</h3>
+    <h3>${esc(t.name)}${voteTag(t)}</h3>${mchTag(t)}
     <div class="rows">${recipeRows(t)}</div>
     <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
   </a>`;
@@ -545,7 +552,7 @@ function editSession(id) {
 }
 async function newTest(sessionId, from) {
   const n = D.tests.filter((t) => t.sessionId === sessionId).length + 1;
-  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseKg: 1, baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
+  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseKg: 1, baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '', machine: (sorted(D.tests.filter((x) => x.sessionId === sessionId)).pop() || {}).machine || '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
   await save('tests', t);
   location.hash = '#/test/' + t.id;
 }
@@ -612,7 +619,8 @@ function renderRecipe(t, ed) {
   const bopts = (v) => Object.keys(P.bases).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const sopts = (v) => Object.keys(P.speckles).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option${P.speckles[v] ? '' : ' selected'}>Custom</option>`;
   if (!ed) {
-    el.innerHTML = `<div class="row"><b>Status</b><span>${esc(STATUS[t.status] || t.status)}</span></div>
+    el.innerHTML = `<div class="row"><b>Machine</b><span>${esc(MACHINE[t.machine] || 'Not set')}</span></div>
+      <div class="row"><b>Status</b><span>${esc(STATUS[t.status] || t.status)}</span></div>
       <div class="row"><b>Base Colour</b><span>${swatch(S.baseHex(t, P))}${baseLabel(t)} ${kg(t)}kg</span></div>
       ${(t.speckles || []).map((s) => `<div class="row"><b>Speckle</b><span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('')}
       <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
@@ -621,6 +629,7 @@ function renderRecipe(t, ed) {
   const lk = locked(t), dis = lk ? 'disabled' : '';
   el.innerHTML = `<div class="row"><b>Name</b><input id="rName" value="${esc(t.name)}"></div>
     <div class="row"><b>Session</b><select id="rSess">${sorted(D.sessions).map((s) => `<option value="${esc(s.id)}"${s.id === t.sessionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="row"><b>Machine</b><select id="rMch"><option value="">Not set</option>${Object.entries(MACHINE).map(([k, v]) => `<option value="${k}"${k === t.machine ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
     <div class="row"><b>Status</b><select id="rStat">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === t.status ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
     ${lk ? `<div class="help" style="margin:0">Recipe locked: this test is ${esc((STATUS[t.status] || t.status).toLowerCase())}. Set status to Planned to edit, or Duplicate to try a variant.</div>` : ''}
     <div class="row"><b>Base Colour</b><select id="rBaseA" ${dis}>${bopts(t.baseA)}</select></div>
@@ -636,6 +645,7 @@ function renderRecipe(t, ed) {
   $('#rName').onchange = (e) => { t.name = e.target.value.trim() || t.name; $('#tName').textContent = t.name; commit(); };
   $('#rSess').onchange = (e) => { t.sessionId = e.target.value; commit(true); };
   $('#rStat').onchange = (e) => { t.status = e.target.value; commit(true); };
+  $('#rMch').onchange = (e) => { t.machine = e.target.value; commit(); };
   $('#rBaseA').onchange = (e) => { t.baseA = e.target.value; commit(true); };
   $('#rKg').onchange = (e) => { t.baseKg = Math.max(0.1, +e.target.value || 1); commit(true); };
   $('#rBaseB').onchange = (e) => { t.baseB = e.target.value; commit(true); };
@@ -852,6 +862,7 @@ const GUIDE = [
     <dl>
       <dt>Like / Dislike</dt><dd>Each person gets one vote per test. Tap your vote again to remove it. Hover to see who voted. Likes drive the pink highlight.</dd>
       <dt>Status</dt><dd>Planned, Trialled, Selected, Rejected or Reference. Once a test is Trialled, Selected, Rejected or Reference its recipe is locked, because it has been moulded. To try a change, use Duplicate, which makes a Planned copy you can edit.</dd>
+      <dt>Machine</dt><dd>Which rotomoulder the test ran on, the R+D machine or the Ottoman. Filter the catalogue by it.</dd>
       <dt>Base colour and base weight</dt><dd>The base powder and how much was used (Session 2 used 1kg). Blend with lets you mix two bases.</dd>
       <dt>Speckle rows</dt><dd>Each speckle colour and its weight in grams. Speckle load is the total speckle as a percentage of the base weight.</dd>
       <dt>Photos</dt><dd>Grouped by moulding method, then by face: Prototype, External Face, Internal Face, Overview.</dd>
@@ -934,6 +945,7 @@ function openHelp(sec) {
 const TOURS = {
   catalogue: { title: 'Catalogue', guide: 'catalogue', steps: [
     ['#vf', 'Filter by rating', 'Show only liked, disliked or not yet rated tests.'],
+    ['#vm', 'Filter by machine', 'Show only tests run on the R+D machine or the Ottoman.'],
     ['.sesstog', 'Fold a session', 'Tap the arrow or name to collapse a session. It stays folded next time.'],
     ['.strip', 'Session photos', 'Overview photos from the session. Tap to view full size.'],
     ['.tcard.liked', 'Pink = liked', 'A test turns pink when it has more likes than dislikes.'],
@@ -943,6 +955,7 @@ const TOURS = {
   ] },
   test: { title: 'Test page', guide: 'test', steps: [
     ['.votes', 'Like or dislike', 'One vote each. Likes make the test pink in the catalogue.'],
+    ['#rMch', 'Machine', 'Which rotomoulder ran this test: the R+D machine or the Ottoman.'],
     ['#rStat', 'Status', 'Trialled, Selected, Rejected and Reference lock the recipe.'],
     ['#recipe .help', 'Recipe locked', 'This test has been moulded. Duplicate it to try a variant.'],
     ['#rKg', 'Base weight', 'How much base powder the speckle grams are measured against.'],
