@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "speckle-lab",
+  "main": "src/index.js",
+  "placement": { "mode": "smart" },
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/_blob/*", "/seed/*"]
+  },
+  "d1_databases": [{ "binding": "DB" }]
+}

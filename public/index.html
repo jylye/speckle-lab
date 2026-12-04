@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speckle Lab · Modus Fōrma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23EAFD2D'/%3E%3Ctext x='4' y='25' font-family='Arial' font-weight='900' font-size='24' fill='%23231F20'%3EM%3C/text%3E%3C/svg%3E">
+<style>
+/* Visual language from the Session 2 sampling report: white pages, black grotesk, grey section titles,
+   pink for selected tests, thin black rules, acid yellow cover. */
+:root{--ink:#231F20;--muted:#8d8a87;--soft:#c9c7c4;--line:#231F20;--hair:#e4e2de;--bg:#fff;--panel:#f6f5f2;--pink:#E5007E;--yellow:#EAFD2D;--green:#2f8a55}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#auth{min-height:100vh;background:var(--yellow);display:flex;flex-direction:column;padding:28px 32px}
+#auth .mark{font-weight:900;font-size:clamp(56px,13vw,170px);letter-spacing:-.055em;line-height:.9;margin:0}
+#auth .rule{border-top:1.5px solid var(--ink);margin-top:auto;padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:20px;font-weight:600;font-size:16px}
+#auth form{background:var(--bg);max-width:380px;padding:22px;margin:40px 0;border:1.5px solid var(--ink)}
+#auth h2{margin:0 0 12px;font-size:18px}
+.fld{display:block;margin:0 0 10px}
+.fld span{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--soft);padding:8px 9px;background:#fff;border-radius:0}
+.fld textarea{min-height:70px;resize:vertical}
+.err{color:var(--pink);font-size:13px;min-height:18px;margin:4px 0}
+.btn{border:1.5px solid var(--ink);background:#fff;padding:7px 12px;cursor:pointer;font-weight:600;font-size:13px}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.pink{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;text-decoration:underline;padding:7px 4px}
+.btn:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font-size:13px}
+</style>
+<section id="auth" class="hide">
+  <p class="mark">Modus Fōrma</p>
+  <form id="authForm" autocomplete="on">
+    <h2 id="authTitle">Sign in</h2>
+    <p id="authNote" style="margin:0 0 12px;font-size:13px;color:#555"></p>
+    <label class="fld" data-reg><span>Name</span><input name="name" autocomplete="name"></label>
+    <label class="fld"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+    <label class="fld"><span>Password</span><input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+    <label class="fld" data-reg><span>Invite code</span><input name="invite" autocomplete="off"></label>
+    <div class="err" id="authErr"></div>
+    <button class="btn dark" type="submit" id="authBtn">Sign in</button>
+    <button class="link" type="button" id="authSwap" style="margin-left:12px">Have an invite code? Create an account</button>
+  </form>
+  <div class="rule"><div>Noise X Plastic Panel Prototyping<br><span style="font-weight:500;font-size:14px">Speckle Lab: sample catalogue and calibration</span></div><div>Eastern Freeway: Tram to Springvale Road</div></div>
+</section>
+
+<style>
+#app header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1.5px solid var(--ink)}
+.hbar{display:flex;align-items:center;gap:18px;padding:10px 24px;flex-wrap:wrap}
+.wm{font-weight:900;font-size:22px;letter-spacing:-.05em;text-decoration:none;background:var(--yellow);padding:0 6px}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a{text-decoration:none;padding:6px 10px;font-weight:600;font-size:13px;border:1.5px solid transparent}
+nav a.on{border-color:var(--ink)}
+.who{margin-left:auto;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.ptitle{padding:22px 24px 6px}
+.ptitle .k{color:var(--soft);font-weight:600;font-size:clamp(17px,2vw,22px);margin:0;line-height:1.2}
+.ptitle h1{margin:0;font-weight:600;font-size:clamp(17px,2vw,22px);line-height:1.25}
+main{padding:10px 24px 40px;min-height:60vh}
+footer{border-top:1.5px solid var(--ink);margin:0 24px;padding:8px 0 24px;display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;font-weight:600;gap:10px}
+footer span:last-child{text-align:right}
+@media (max-width:700px){footer{grid-template-columns:1fr 1fr}.hbar{padding:10px 14px}main,.ptitle{padding-left:14px;padding-right:14px}footer{margin:0 14px}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;font-size:13px;z-index:99}
+</style>
+<div id="app" class="hide">
+  <header><div class="hbar">
+    <a class="wm" href="#/">Modus Fōrma</a>
+    <nav id="nav">
+      <a href="#/" data-v="catalogue">Catalogue</a>
+      <a href="#/samples" data-v="samples">Samples</a>
+      <a href="#/simulator" data-v="simulator">Simulator</a>
+      <a href="#/calibration" data-v="calibration">Calibration</a>
+      <a href="#/team" data-v="team" data-admin>Team</a>
+      <a href="#/settings" data-v="settings">Settings</a>
+    </nav>
+    <div class="who"><span id="whoName"></span><button class="link" id="logout" type="button">Sign out</button></div>
+  </div></header>
+  <div class="ptitle"><p class="k" id="pk">TSA · Noise X Plastic Panel Prototyping</p><h1 id="ph">Catalogue</h1></div>
+  <main id="view"></main>
+  <footer><span>Modus Fōrma © 2026</span><span id="fProject">Eastern Freeway: Tram to Springvale Road</span><span>Noise X Plastic Panel Prototyping</span><span>Speckle Lab</span></footer>
+</div>
+
+<style>
+/* report-style test cards */
+.sess{margin:6px 0 34px}
+.sesshead{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;border-top:1.5px solid var(--ink);padding-top:8px;margin-bottom:12px}
+.sesshead h2{margin:0;font-size:20px;font-weight:600}
+.sesshead .meta{color:var(--muted);font-size:13px}
+.sesshead .acts{margin-left:auto;display:flex;gap:8px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scroll-snap-type:x mandatory}
+.strip figure{margin:0;flex:0 0 auto;scroll-snap-align:start;cursor:zoom-in}
+.strip img{height:120px;display:block}
+.strip figcaption{font-size:11px;color:var(--muted);max-width:180px}
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 22px}
+.tcard{cursor:pointer;text-decoration:none;display:block}
+.tcard h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:-.01em}
+.tcard.selected h3,.pinktxt{color:var(--pink)}
+.tcard.planned h3{color:var(--muted)}
+.tcard.rejected h3{text-decoration:line-through;color:var(--muted)}
+.rows div{border-top:1.5px solid var(--ink);padding:5px 6px;font-size:12px;display:flex;gap:4px}
+.rows div:last-child{border-bottom:0}
+.rows b{font-weight:700;white-space:nowrap}
+.rows span{color:var(--muted)}
+.tthumbs{display:flex;gap:3px;margin-top:8px;height:46px}
+.tthumbs img,.tthumbs canvas{height:46px;width:46px;object-fit:cover;display:block}
+.tthumbs .more{font-size:11px;color:var(--muted);align-self:center;margin-left:4px}
+.chip{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 7px;border:1px solid currentColor;border-radius:10px;letter-spacing:.02em;vertical-align:middle}
+.chip.g{color:var(--green)}.chip.p{color:var(--pink)}.chip.m{color:var(--muted)}
+.empty{color:var(--muted);border:1px dashed var(--soft);padding:16px;font-size:13px}
+</style>
+
+<style>
+/* test page */
+.tgrid{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:34px}
+@media (max-width:900px){.tgrid{grid-template-columns:1fr}}
+.recipe .row{border-top:1.5px solid var(--ink);padding:6px;display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:center;font-size:13px}
+.recipe .row b{font-weight:700}
+.recipe input,.recipe select{border:1px solid var(--soft);padding:4px 6px;width:100%;min-width:0;background:#fff}
+.sprow{display:grid;grid-template-columns:22px minmax(80px,1fr) 48px 42px 14px;gap:4px;align-items:center}
+.recipe input[type=checkbox]{width:auto}
+.sprow input[type=color]{width:22px;height:22px;padding:0;border:1px solid var(--soft)}
+.x{border:0;background:none;cursor:pointer;color:var(--muted);font-size:16px;padding:0}
+.sw{display:inline-block;width:11px;height:11px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;margin-right:4px}
+.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:700px){.faces{grid-template-columns:1fr 1fr}}
+.faces figure{margin:0;cursor:pointer}
+.faces img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--panel)}
+.faces figcaption{font-size:17px;font-weight:600;margin-top:6px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.faces figcaption small{font-size:11px;font-weight:500;color:var(--muted);text-align:right}
+.h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:26px 0 10px;display:flex;gap:10px;align-items:center}
+.sims{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.sims canvas{width:100%;aspect-ratio:1;display:block}
+.sims .lab{font-size:12px;font-weight:600;margin-top:4px}
+.sims .lab small{display:block;font-weight:500;color:var(--muted)}
+</style>
+
+<style>
+/* modal + measurement tool */
+.modal{position:fixed;inset:0;background:rgba(35,31,32,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.mbox{background:#fff;width:min(1180px,100%);border:1.5px solid var(--ink);padding:18px 20px;position:relative}
+.mbox.narrow{width:min(520px,100%)}
+.mclose{position:absolute;right:12px;top:8px;font-size:24px;border:0;background:none;cursor:pointer}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px}
+@media (max-width:900px){.mgrid{grid-template-columns:1fr}}
+.stage{position:relative;background:var(--panel);user-select:none;touch-action:none}
+.stage img{display:block;width:100%;height:auto}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tools .btn.on{background:var(--yellow)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600}
+.mtable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.mtable th,.mtable td{border-top:1px solid var(--hair);padding:5px 4px;text-align:left}
+.mtable th{font-weight:600;color:var(--muted)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cmp canvas{width:100%;display:block;border:1px solid var(--hair)}
+.cmp div{font-size:11px;color:var(--muted)}
+.help{font-size:12px;color:#555;background:var(--panel);padding:8px 10px;margin:8px 0}
+</style>
+
+<style>
+/* tables, simulator, calibration */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.scard{cursor:pointer}
+.scard img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--panel)}
+.scard .t{font-size:12.5px;font-weight:600;margin-top:4px}
+.scard .s{font-size:11px;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.filters select{border:1px solid var(--soft);padding:5px 7px;background:#fff}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{border-top:1.5px solid var(--ink);padding:7px 6px;text-align:left;vertical-align:top}
+.tbl th{font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.simwrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:26px}
+@media (max-width:900px){.simwrap{grid-template-columns:1fr}}
+.simfaces{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.simfaces canvas{width:100%;aspect-ratio:1;display:block}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink)}
+.seg button{border:0;background:#fff;padding:7px 4px;cursor:pointer;font-size:12px;font-weight:600;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.seg button.on{background:var(--yellow)}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 6px}
+</style>
+
+<div id="modal" class="modal hide"><div class="mbox" id="mbox"><button class="mclose" id="mclose" aria-label="Close">×</button><div id="mbody"></div></div></div>
+<div id="toast" class="toast hide"></div>
+
+<script src="/speckle.js"></script>
+<script>
+'use strict';
+const S = window.Speckle;
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6))).map((x) => x.toString(16).padStart(2, '0')).join('');
+const FACES = { prototype: 'Prototype', external: 'External Face', internal: 'Internal Face', overview: 'Overview' };
+const METH = { single: 'Single axis', multinon: 'Multi axis, non-mixed', multimix: 'Multi axis, pre-mixed', twoshot: 'Two-shot', other: 'Other / not recorded' };
+const STATUS = { trialled: 'Trialled', selected: 'Selected', planned: 'Planned', rejected: 'Rejected', reference: 'Reference' };
+let D = { sessions: [], tests: [], samples: [], settings: {}, me: null, people: {}, stamp: '' };
+let MODEL = {}, LEARNED = {};
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), 2600); }
+async function api(p, o = {}) {
+  const h = { 'X-SL': '1' };
+  if (o.json !== undefined) h['Content-Type'] = 'application/json';
+  if (o.type) h['Content-Type'] = o.type;
+  const r = await fetch('/api' + p, { method: o.method || 'GET', credentials: 'same-origin', headers: h, body: o.json !== undefined ? JSON.stringify(o.json) : o.body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Request failed'); e.status = r.status; e.code = j.code; throw e; }
+  return j;
+}
+const pal = () => (D.settings && D.settings.palette) || { bases: S.BASES, speckles: S.SPECKLES };
+const blobUrl = (id) => '/_blob/' + encodeURIComponent(id);
+const byId = (coll, id) => D[coll].find((x) => x.id === id);
+const canEdit = () => D.me && D.me.canEdit;
+function refit() { MODEL = S.fit(D.samples, D.tests, pal()); LEARNED = S.learnedBases(D.samples, D.tests); }
+
+async function save(coll, doc) {
+  const d = Object.assign({}, doc); const id = d.id; delete d.id;
+  const i = D[coll].findIndex((x) => x.id === id);
+  if (i >= 0) D[coll][i] = Object.assign({ id }, d); else D[coll].push(Object.assign({ id }, d));
+  if (coll === 'samples' || coll === 'tests') refit();
+  await api('/doc/' + coll + '/' + id, { method: 'PUT', json: d });
+}
+async function remove(coll, id) {
+  D[coll] = D[coll].filter((x) => x.id !== id);
+  refit();
+  await api('/doc/' + coll + '/' + id, { method: 'DELETE' });
+}
+
+/* ---------- auth ---------- */
+let regMode = false;
+function showAuth(info) {
+  $('#app').classList.add('hide'); $('#auth').classList.remove('hide');
+  const setup = info && info.needsSetup;
+  regMode = regMode || setup;
+  $$('[data-reg]').forEach((e) => e.classList.toggle('hide', !regMode));
+  $('#authTitle').textContent = regMode ? (setup ? 'Set up Speckle Lab' : 'Create an account') : 'Sign in';
+  $('#authBtn').textContent = regMode ? 'Create account' : 'Sign in';
+  $('#authSwap').textContent = regMode ? 'Already have an account? Sign in' : 'Have an invite code? Create an account';
+  $('#authSwap').classList.toggle('hide', !!setup);
+  $('#authNote').textContent = setup ? (info.inviteReady ? 'Use the invite code set in Cloudflare. The first account becomes the admin.' : 'Sign up is closed until an INVITE_CODE secret is set on the Worker in Cloudflare.') : regMode ? 'Ask an admin for an invite code.' : '';
+  $('[name=password]').autocomplete = regMode ? 'new-password' : 'current-password';
+}
+$('#authSwap').onclick = () => { regMode = !regMode; $('#authErr').textContent = ''; showAuth({}); };
+$('#authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  $('#authErr').textContent = ''; $('#authBtn').disabled = true;
+  try { await api(regMode ? '/register' : '/login', { method: 'POST', json: f }); await boot(); }
+  catch (er) { $('#authErr').textContent = er.message; }
+  $('#authBtn').disabled = false;
+};
+$('#logout').onclick = async () => { await api('/logout', { method: 'POST', json: {} }).catch(() => {}); location.hash = ''; location.reload(); };
+
+async function pull(quiet) {
+  const j = await api('/sync' + (D.stamp ? '?v=' + encodeURIComponent(D.stamp) : ''));
+  if (j.same) return false;
+  Object.assign(D, j); refit();
+  return true;
+}
+async function boot() {
+  try { await api('/me'); }
+  catch (e) {
+    if (e.status === 401) { const r = await fetch('/api/me'); return showAuth(await r.json().catch(() => ({}))); }
+    if (e.status === 403) { document.body.innerHTML = '<p style="padding:30px">' + esc(e.message) + '</p>'; return; }
+    throw e;
+  }
+  D.stamp = ''; await pull();
+  $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#whoName').textContent = D.me.name + ' · ' + D.me.role;
+  $$('[data-admin]').forEach((a) => a.classList.toggle('hide', !D.me.admin));
+  if (D.settings.project) $('#fProject').textContent = D.settings.project;
+  route();
+  clearInterval(boot.t);
+  boot.t = setInterval(async () => { if (document.hidden || !$('#modal').classList.contains('hide') || busy) return; try { if (await pull(true)) route(true); } catch (e) {} }, 20000);
+}
+let busy = false;
+
+/* ---------- routing ---------- */
+window.addEventListener('hashchange', () => route());
+function title(k, h) { $('#pk').textContent = k; $('#ph').textContent = h; document.title = h + ' · Speckle Lab'; }
+function route(soft) {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [v, a] = h.split('/');
+  const key = v || 'catalogue';
+  $$('#nav a').forEach((x) => x.classList.toggle('on', x.dataset.v === (key === 'test' ? 'catalogue' : key)));
+  const y = window.scrollY;
+  ({ catalogue: vCatalogue, test: () => vTest(a), samples: vSamples, simulator: () => vSim(a), calibration: vCalib, team: vTeam, settings: vSettings }[key] || vCatalogue)();
+  if (soft) window.scrollTo(0, y); else window.scrollTo(0, 0);
+}
+
+/* ---------- shared bits ---------- */
+const sorted = (arr, k = 'order') => arr.slice().sort((a, b) => (a[k] ?? 99) - (b[k] ?? 99) || String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
+function swatch(hex) { return `<i class="sw" style="background:${esc(hex)}"></i>`; }
+function baseLabel(t) { return t.baseB ? `${esc(t.baseA)} ${100 - (t.blend || 50)}% + ${esc(t.baseB)} ${t.blend || 50}%` : esc(t.baseA || 'Not set'); }
+function recipeRows(t) {
+  const P = pal();
+  return `<div><b>Base Colour:</b> <span>${swatch(S.baseHex(t, P))}${baseLabel(t)} 1kg</span></div>` +
+    (t.speckles || []).map((s) => `<div><b>Speckle:</b> <span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('');
+}
+function loadPct(t) { return ((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / 10).toFixed(1); }
+function samplesOf(tid) { return D.samples.filter((s) => s.testId === tid); }
+function statusChip(st) { return st === 'fitted' ? '<span class="chip g">Fitted</span>' : st === 'early' ? '<span class="chip p">Early</span>' : '<span class="chip m">Prior only</span>'; }
+function factors(key) { const m = MODEL[key]; return m ? { size: m.size, covL: m.covL, covD: m.covD, alpha: m.alpha } : S.METHODS[key].prior; }
+function palFor(useLearned) {
+  const P = JSON.parse(JSON.stringify(pal()));
+  if (useLearned) Object.entries(LEARNED).forEach(([k, v]) => (P.bases[k] = v.hex));
+  return P;
+}
+function lazyRender(cv, fn) {
+  const io = new IntersectionObserver((en) => { if (en[0].isIntersecting) { io.disconnect(); fn(); } });
+  io.observe(cv);
+}
+
+/* ---------- catalogue ---------- */
+function vCatalogue() {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Catalogue');
+  const ed = canEdit();
+  const unassigned = D.samples.filter((s) => !s.testId);
+  $('#view').innerHTML = sorted(D.sessions).map((se) => {
+    const tests = sorted(D.tests.filter((t) => t.sessionId === se.id));
+    const date = se.date ? new Date(se.date + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    return `<section class="sess" id="s-${esc(se.id)}">
+      <div class="sesshead"><h2>${esc(se.name)}</h2>
+        <span class="meta">${[date, se.location && 'Location: ' + esc(se.location), se.produced ? 'Prototypes: ' + esc(se.produced) : '', tests.length + ' tests'].filter(Boolean).join(' · ')}</span>
+        <span class="acts">${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
+      ${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
+      ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
+      <div class="tests">${tests.map(testCard).join('') || '<div class="empty">No tests yet.</div>'}</div>
+    </section>`;
+  }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
+  (unassigned.length ? `<section class="sess"><div class="sesshead"><h2>Unassigned photos</h2><span class="meta">${unassigned.length} photos without a test. Open one to assign it.</span></div><div class="grid">${unassigned.map(sampleCard).join('')}</div></section>` : '');
+  $$('[data-test]').forEach((el) => (el.onclick = () => (location.hash = '#/test/' + el.dataset.test)));
+  $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+  $$('[data-newtest]').forEach((b) => (b.onclick = () => newTest(b.dataset.newtest)));
+  $$('[data-editsess]').forEach((b) => (b.onclick = () => editSession(b.dataset.editsess)));
+  $$('[data-sessimg]').forEach((f) => (f.onclick = () => { const [sid, i] = f.dataset.sessimg.split(':'); viewImage(byId('sessions', sid).images[+i]); }));
+  if ($('#newSess')) $('#newSess').onclick = () => editSession(null);
+}
+function testCard(t) {
+  const sm = samplesOf(t.id).filter((s) => s.face !== 'overview');
+  return `<a class="tcard ${esc(t.status)}" data-test="${esc(t.id)}">
+    <h3>${esc(t.name)}</h3>
+    <div class="rows">${recipeRows(t)}</div>
+    <div class="tthumbs">${sm.slice(0, 4).map((s) => `<img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">`).join('')}${sm.length > 4 ? `<span class="more">+${sm.length - 4}</span>` : ''}${!sm.length ? '<span class="more">No photos yet · ' + loadPct(t) + '% load</span>' : ''}</div>
+  </a>`;
+}
+function sampleCard(s) {
+  const t = byId('tests', s.testId);
+  return `<div class="scard" data-sample="${esc(s.id)}"><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt="">
+    <div class="t">${esc(t ? t.name : 'Unassigned')} · ${esc(FACES[s.face] || s.face)}</div>
+    <div class="s">${esc(METH[s.method] || '')}${s.measure ? ' · measured' + (s.exclude ? ' (excluded)' : '') : s.ppm ? ' · scaled' : ''}</div></div>`;
+}
+function viewImage(im) {
+  modal(`<img src="${blobUrl(im.asset)}" alt="" style="width:100%;display:block"><p>${esc(im.caption || '')}</p>`);
+}
+
+/* ---------- session + test editing ---------- */
+function editSession(id) {
+  const se = id ? byId('sessions', id) : { id: 's' + rid(), name: 'Session #' + (D.sessions.length + 1), date: '', location: '', produced: 0, notes: '', images: [], order: D.sessions.length + 1 };
+  modal(`<h2 style="margin-top:0">${id ? 'Edit session' : 'New session'}</h2>
+    <label class="fld"><span>Name</span><input id="seN" value="${esc(se.name)}"></label>
+    <label class="fld"><span>Date</span><input id="seD" type="date" value="${esc(se.date)}"></label>
+    <label class="fld"><span>Location</span><input id="seL" value="${esc(se.location)}"></label>
+    <label class="fld"><span>Prototypes produced</span><input id="seP" type="number" min="0" value="${esc(se.produced || 0)}"></label>
+    <label class="fld"><span>Notes</span><textarea id="seT">${esc(se.notes)}</textarea></label>
+    <label class="fld"><span>Add session photos</span><input id="seI" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+    ${(se.images || []).length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${se.images.map((im, i) => `<div><img src="${blobUrl(im.thumb || im.asset)}" style="width:100%;aspect-ratio:1;object-fit:cover"><input data-cap="${i}" value="${esc(im.caption)}" placeholder="Caption" style="width:100%;font-size:11px;border:1px solid var(--soft)"><button class="link" data-rmimg="${i}">Remove</button></div>`).join('')}</div>` : ''}
+    <div class="err" id="seE"></div>
+    <p style="display:flex;gap:8px"><button class="btn dark" id="seS">Save</button>${id ? '<button class="btn ghost" id="seX">Delete session</button>' : ''}</p>`, true);
+  $$('[data-rmimg]').forEach((b) => (b.onclick = () => { se.images.splice(+b.dataset.rmimg, 1); b.parentElement.remove(); }));
+  $('#seS').onclick = async () => {
+    $('#seS').disabled = true;
+    try {
+      $$('[data-cap]').forEach((i) => { if (se.images[+i.dataset.cap]) se.images[+i.dataset.cap].caption = i.value; });
+      for (const f of $('#seI').files) { const up = await uploadPhoto(f); se.images.push({ asset: up.asset, thumb: up.thumb, caption: '' }); }
+      Object.assign(se, { name: $('#seN').value.trim() || 'Session', date: $('#seD').value, location: $('#seL').value.trim(), produced: +$('#seP').value || 0, notes: $('#seT').value });
+      await save('sessions', se); closeModal(); route(true);
+    } catch (e) { $('#seE').textContent = e.message; $('#seS').disabled = false; }
+  };
+  if ($('#seX')) $('#seX').onclick = async () => {
+    if (D.tests.some((t) => t.sessionId === se.id)) return ($('#seE').textContent = 'Move or delete its tests first.');
+    await remove('sessions', se.id); closeModal(); route(true);
+  };
+}
+async function newTest(sessionId, from) {
+  const n = D.tests.filter((t) => t.sessionId === sessionId).length + 1;
+  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
+  await save('tests', t);
+  location.hash = '#/test/' + t.id;
+}
+
+/* ---------- test page ---------- */
+function vTest(id) {
+  const t = byId('tests', id);
+  if (!t) { title('Catalogue', 'Test not found'); $('#view').innerHTML = '<p class="empty">This test no longer exists. <a href="#/">Back to the catalogue</a></p>'; return; }
+  const se = byId('sessions', t.sessionId);
+  title('TSA · ' + (se ? se.name : 'Noise X Plastic Panel Prototyping'), t.name);
+  const ed = canEdit(), P = pal();
+  const sm = samplesOf(t.id);
+  const groups = {};
+  sm.forEach((s) => { const k = s.method || 'other'; (groups[k] = groups[k] || []).push(s); });
+  const order = ['single', 'multinon', 'multimix', 'twoshot', 'other'];
+  $('#view').innerHTML = `<div class="tgrid">
+    <div>
+      <h2 style="margin:0 0 8px;font-size:30px;font-weight:600" class="${t.status === 'selected' ? 'pinktxt' : ''}" id="tName">${esc(t.name)}</h2>
+      <div class="recipe" id="recipe"></div>
+      <div class="lbl">Notes</div>
+      ${ed ? `<textarea id="tNotes" style="width:100%;min-height:90px;border:1px solid var(--soft);padding:8px">${esc(t.notes)}</textarea>` : `<p>${esc(t.notes) || '<span style="color:var(--muted)">None</span>'}</p>`}
+      <p style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+        ${ed ? '<button class="btn pink" id="addPhoto">Add photos</button>' : ''}
+        <a class="btn" href="#/simulator/${esc(t.id)}" style="text-decoration:none">Open in simulator</a>
+        ${ed ? '<button class="btn ghost" id="dupTest">Duplicate</button><button class="btn ghost" id="delTest">Delete</button>' : ''}
+      </p>
+      <p style="font-size:12px;color:var(--muted)">Last changed ${t._updated ? new Date(t._updated).toLocaleString('en-AU') : '—'}${t._by && D.people[t._by] ? ' by ' + esc(D.people[t._by]) : ''}</p>
+    </div>
+    <div>
+      ${order.filter((k) => groups[k]).map((k) => `<div class="h3">${esc(METH[k])}<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${groups[k].length} photo${groups[k].length > 1 ? 's' : ''}</span></div>
+        <div class="faces">${groups[k].sort((a, b) => Object.keys(FACES).indexOf(a.face) - Object.keys(FACES).indexOf(b.face)).map((s) => `<figure data-sample="${esc(s.id)}"><img loading="lazy" src="${blobUrl(s.thumb || s.asset)}" alt=""><figcaption>${esc(FACES[s.face] || s.face)}<small>${s.measure ? (s.exclude ? 'Measured, excluded' : 'Measured ' + s.measure.total + '%') : s.ppm ? 'Scaled' : ''}${s.date ? '<br>' + esc(s.date) : ''}</small></figcaption></figure>`).join('')}</div>`).join('') || '<div class="empty">No photos logged against this test yet.' + (ed ? ' Use Add photos.' : '') + '</div>'}
+      <div class="h3">Simulated from the current calibration</div>
+      <div class="sims" id="sims"></div>
+    </div></div>`;
+  renderRecipe(t, ed);
+  const sims = $('#sims');
+  ['single', 'multinon', 'multimix', 'twoshot', 'internal'].forEach((k) => {
+    const d = document.createElement('div');
+    d.innerHTML = `<canvas width="300" height="300"></canvas><div class="lab">${esc(k === 'internal' ? 'Internal face' : 'External · ' + S.METHODS[k].label)}<small>${MODEL[k].n} sample${MODEL[k].n === 1 ? '' : 's'} · ${MODEL[k].status === 'prior' ? 'prior only' : MODEL[k].status}</small></div>`;
+    sims.appendChild(d);
+    const cv = d.querySelector('canvas'); lazyRender(cv, () => S.render(cv, t, factors(k), 50, P, { key: k }));
+  });
+  $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+  if (!ed) return;
+  $('#tNotes').onchange = () => { t.notes = $('#tNotes').value; save('tests', t).then(() => toast('Saved')); };
+  $('#addPhoto').onclick = () => addPhotos(t.id);
+  $('#dupTest').onclick = () => { const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned'; newTest(t.sessionId, c); };
+  $('#delTest').onclick = () => confirmBox('Delete ' + t.name + '? Its photos stay in the catalogue as unassigned.', async () => {
+    for (const s of samplesOf(t.id)) { s.testId = ''; s.sessionId = t.sessionId; await save('samples', s); }
+    await remove('tests', t.id); location.hash = '#/';
+  });
+}
+function renderRecipe(t, ed) {
+  const P = pal(), el = $('#recipe');
+  const bopts = (v) => Object.keys(P.bases).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const sopts = (v) => Object.keys(P.speckles).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option${P.speckles[v] ? '' : ' selected'}>Custom</option>`;
+  if (!ed) {
+    el.innerHTML = `<div class="row"><b>Status</b><span>${esc(STATUS[t.status] || t.status)}</span></div>
+      <div class="row"><b>Base Colour</b><span>${swatch(S.baseHex(t, P))}${baseLabel(t)} 1kg</span></div>
+      ${(t.speckles || []).map((s) => `<div class="row"><b>Speckle</b><span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g · ${esc(s.size || 1.2)}mm</span></div>`).join('')}
+      <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="row"><b>Name</b><input id="rName" value="${esc(t.name)}"></div>
+    <div class="row"><b>Session</b><select id="rSess">${sorted(D.sessions).map((s) => `<option value="${esc(s.id)}"${s.id === t.sessionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="row"><b>Status</b><select id="rStat">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === t.status ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="row"><b>Base Colour</b><select id="rBaseA">${bopts(t.baseA)}</select></div>
+    <div class="row"><b>Blend with</b><select id="rBaseB"><option value="">None</option>${bopts(t.baseB)}</select></div>
+    ${t.baseB ? `<div class="row"><b>Second base %</b><input id="rBlend" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
+    ${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}">
+      <input type="color" value="${esc(S.speckHex(s, P))}" title="Colour"><select>${sopts(s.name)}</select>
+      <input type="number" min="0" step="1" value="${esc(s.g)}" title="Grams per 1kg base"><input type="number" min="0.1" max="6" step="0.1" value="${esc(s.size || 1.2)}" title="Granule size mm">
+      <button class="x" title="Remove">×</button></div></div>`).join('')}
+    <div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button> <span style="color:var(--muted);font-size:11px">grams per 1kg · granule mm</span></span></div>
+    <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
+  const commit = (rerender) => save('tests', t).then(() => { if (rerender) vTest(t.id); else toast('Saved'); }).catch((e) => toast(e.message));
+  $('#rName').onchange = (e) => { t.name = e.target.value.trim() || t.name; $('#tName').textContent = t.name; commit(); };
+  $('#rSess').onchange = (e) => { t.sessionId = e.target.value; commit(true); };
+  $('#rStat').onchange = (e) => { t.status = e.target.value; commit(true); };
+  $('#rBaseA').onchange = (e) => { t.baseA = e.target.value; commit(true); };
+  $('#rBaseB').onchange = (e) => { t.baseB = e.target.value; commit(true); };
+  if ($('#rBlend')) $('#rBlend').onchange = (e) => { t.blend = Math.max(5, Math.min(95, +e.target.value || 50)); commit(true); };
+  $$('.sprow').forEach((row) => {
+    const s = t.speckles[+row.dataset.i];
+    const [col, sel, g, sz, x] = row.children;
+    col.onchange = () => { s.color = col.value; s.name = 'Custom'; commit(true); };
+    sel.onchange = () => { if (sel.value !== 'Custom') { s.name = sel.value; delete s.color; } commit(true); };
+    g.onchange = () => { s.g = Math.max(0, +g.value || 0); commit(true); };
+    sz.onchange = () => { s.size = Math.max(0.1, +sz.value || 1.2); commit(true); };
+    x.onclick = () => { t.speckles.splice(+row.dataset.i, 1); commit(true); };
+  });
+  $('#rAdd').onclick = () => { t.speckles.push({ name: 'White', g: 50, size: 1.2 }); commit(true); };
+}
+
+/* ---------- photo upload ---------- */
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That image could not be opened. Use JPEG, PNG or WebP (set iPhone camera to Most Compatible).')); i.src = src; }); }
+function toBlob(cv, q) { return new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); }
+async function uploadPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    const scale = Math.min(1, 4000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const full = await toBlob(cv, 0.92);
+    const ts = Math.min(1, 520 / Math.max(cv.width, cv.height));
+    const tc = document.createElement('canvas'); tc.width = Math.round(cv.width * ts); tc.height = Math.round(cv.height * ts);
+    tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
+    const th = await toBlob(tc, 0.8);
+    const a = await api('/asset', { method: 'POST', type: 'image/jpeg', body: full });
+    const b = await api('/asset', { method: 'POST', type: 'image/jpeg', body: th });
+    return { asset: a.id, thumb: b.id, w: cv.width, h: cv.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+function addPhotos(testId, sessionId) {
+  const today = new Date().toISOString().slice(0, 10);
+  modal(`<h2 style="margin-top:0">Add photos</h2>
+    <label class="fld"><span>Test</span><select id="apT"><option value="">Unassigned</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="fld"><span>Face</span><select id="apF">${Object.entries(FACES).map(([k, v]) => `<option value="${k}"${k === 'external' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="fld"><span>Moulding method</span><select id="apM">${Object.entries(METH).map(([k, v]) => `<option value="${k}"${k === 'multimix' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="fld"><span>Date</span><input id="apD" type="date" value="${today}"></label>
+    <label class="fld"><span>Notes</span><input id="apN" placeholder="Optional"></label>
+    <label class="fld"><span>Photos</span><input id="apI" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+    <div class="help">For calibration, shoot square-on with a ruler in frame, in even light, and include something white or a grey card. After upload you set the scale and analysis area on each photo.</div>
+    <div class="err" id="apE"></div><p><button class="btn dark" id="apGo">Upload</button></p>`, true);
+  $('#apGo').onclick = async () => {
+    const files = Array.from($('#apI').files);
+    if (!files.length) return ($('#apE').textContent = 'Choose at least one photo.');
+    $('#apGo').disabled = true; busy = true;
+    const made = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        $('#apGo').textContent = `Uploading ${i + 1} of ${files.length}…`;
+        const up = await uploadPhoto(files[i]);
+        const s = { id: 's' + rid(), asset: up.asset, thumb: up.thumb, w: up.w, h: up.h, testId: $('#apT').value, sessionId: $('#apT').value ? '' : sessionId || '', face: $('#apF').value, method: $('#apM').value, date: $('#apD').value, notes: $('#apN').value, ppm: 0, crop: null, wb: null, measure: null, exclude: false, created: Date.now() };
+        await save('samples', s); made.push(s.id);
+      }
+      busy = false; closeModal(); route(true);
+      if (made.length) openSample(made[0], made);
+    } catch (e) { busy = false; $('#apE').textContent = e.message; $('#apGo').disabled = false; $('#apGo').textContent = 'Upload'; }
+  };
+}
+
+/* ---------- sample viewer + measurement ---------- */
+async function openSample(id, queue) {
+  const s = byId('samples', id); if (!s) return;
+  const ed = canEdit();
+  const st = { mode: '', pts: [], crop: s.crop ? Object.assign({}, s.crop) : null, ppm: s.ppm || 0, wb: s.wb, measure: s.measure, showMask: false, neutralTarget: 240 };
+  const next = queue && queue[queue.indexOf(id) + 1];
+  modal(`<div class="mgrid"><div>
+      <div class="stage" id="stage"><img id="simg" alt=""><canvas id="sover"></canvas></div>
+      ${ed ? `<div class="tools">
+        <button class="btn" data-mode="scale">1 · Set scale</button>
+        <button class="btn" data-mode="neutral">2 · Pick white or grey card</button>
+        <button class="btn" data-mode="area">3 · Draw analysis area</button>
+        <button class="btn dark" id="doAn">Analyse</button>
+        <label style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="checkbox" id="mk"> Show detected flecks</label>
+      </div><div class="help" id="hint">Set the scale by clicking two points on the ruler a known distance apart. Then pick something white (or a grey card) and drag a box over clean speckled surface, avoiding chalk and shadows.</div>` : ''}
+      <div id="anOut"></div>
+    </div><div>
+      <h2 style="margin:0 0 10px;font-size:20px">${esc(FACES[s.face] || 'Photo')}</h2>
+      <label class="fld"><span>Test</span><select id="smT" ${ed ? '' : 'disabled'}><option value="">Unassigned</option>${sorted(D.tests, 'name').map((t) => `<option value="${esc(t.id)}"${t.id === s.testId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Face</span><select id="smF" ${ed ? '' : 'disabled'}>${Object.entries(FACES).map(([k, v]) => `<option value="${k}"${k === s.face ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="fld"><span>Moulding method</span><select id="smM" ${ed ? '' : 'disabled'}>${Object.entries(METH).map(([k, v]) => `<option value="${k}"${k === s.method ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="fld"><span>Date</span><input id="smD" type="date" value="${esc(s.date)}" ${ed ? '' : 'disabled'}></label>
+      <label class="fld"><span>Notes</span><textarea id="smN" ${ed ? '' : 'disabled'}>${esc(s.notes)}</textarea></label>
+      <label style="font-size:13px;display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="smX" ${s.exclude ? 'checked' : ''} ${ed ? '' : 'disabled'}> Leave out of calibration</label>
+      <dl class="kv" id="smKv"></dl>
+      <div class="err" id="smE"></div>
+      ${ed ? `<p style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn dark" id="smS">Save</button>${next ? '<button class="btn" id="smNext">Save and next photo</button>' : ''}<button class="btn ghost" id="smDel">Delete photo</button></p>` : ''}
+      <p><a href="${blobUrl(s.asset)}" target="_blank" rel="noopener" style="font-size:12px">Open full size</a></p>
+    </div></div>`);
+  const img = $('#simg'), cv = $('#sover');
+  img.src = blobUrl(s.asset);
+  await new Promise((r) => { img.onload = r; img.onerror = r; });
+  const W = img.naturalWidth, H = img.naturalHeight;
+  cv.width = W; cv.height = H;
+  const full = document.createElement('canvas'); full.width = W; full.height = H;
+  const fctx = full.getContext('2d', { willReadFrequently: true }); fctx.drawImage(img, 0, 0);
+  const kv = () => {
+    $('#smKv').innerHTML = `<dt>Image</dt><dd>${W} × ${H}px</dd><dt>Scale</dt><dd>${st.ppm ? st.ppm.toFixed(1) + ' px/mm' : 'not set'}</dd>
+      <dt>Neutral</dt><dd>${st.wb ? 'set' : 'not set'}</dd><dt>Area</dt><dd>${st.crop ? (st.crop.w / (st.ppm || 1)).toFixed(0) + ' × ' + (st.crop.h / (st.ppm || 1)).toFixed(0) + (st.ppm ? ' mm' : ' px') : 'not set'}</dd>
+      <dt>Analysis</dt><dd>${st.measure ? st.measure.total + '% speckle visible' : 'not run'}</dd>`;
+  };
+  const draw = () => {
+    const c = cv.getContext('2d'); c.clearRect(0, 0, W, H);
+    const lw = Math.max(2, W / 500);
+    if (st.showMask && st.mask && st.crop) c.putImageData(st.mask, st.crop.x, st.crop.y);
+    if (st.crop) { c.strokeStyle = '#EAFD2D'; c.lineWidth = lw * 1.5; c.strokeRect(st.crop.x, st.crop.y, st.crop.w, st.crop.h); c.strokeStyle = '#231F20'; c.lineWidth = lw * 0.5; c.strokeRect(st.crop.x, st.crop.y, st.crop.w, st.crop.h); }
+    if (st.pts.length) { c.fillStyle = c.strokeStyle = '#E5007E'; c.lineWidth = lw; st.pts.forEach((p) => { c.beginPath(); c.arc(p.x, p.y, lw * 3, 0, 7); c.fill(); }); if (st.pts.length === 2) { c.beginPath(); c.moveTo(st.pts[0].x, st.pts[0].y); c.lineTo(st.pts[1].x, st.pts[1].y); c.stroke(); } }
+    if (st.wbPt) { c.strokeStyle = '#E5007E'; c.lineWidth = lw; c.strokeRect(st.wbPt.x - 6 * lw, st.wbPt.y - 6 * lw, 12 * lw, 12 * lw); }
+  };
+  kv(); draw();
+  if (st.measure) showResults(s, st, full);
+  if (!ed) return;
+  const hint = (t) => ($('#hint').textContent = t);
+  $$('[data-mode]').forEach((b) => (b.onclick = () => { st.mode = st.mode === b.dataset.mode ? '' : b.dataset.mode; $$('[data-mode]').forEach((x) => x.classList.toggle('on', x.dataset.mode === st.mode)); if (st.mode === 'scale') { st.pts = []; hint('Click the first point on the ruler, for example the 0 mark.'); } if (st.mode === 'neutral') hint('Click on white ruler or a grey card. White is the default; a grey card is detected if it is mid grey.'); if (st.mode === 'area') hint('Drag a box over clean speckled surface. Bigger is better, but keep chalk, shadows and the ruler out.'); draw(); }));
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: Math.round(((e.clientX - r.left) / r.width) * W), y: Math.round(((e.clientY - r.top) / r.height) * H) }; };
+  let drag = null;
+  cv.onpointerdown = (e) => {
+    const p = pos(e);
+    if (st.mode === 'scale') {
+      st.pts.push(p); if (st.pts.length > 2) st.pts = [p];
+      draw();
+      if (st.pts.length === 1) hint('Now click a second point further along the ruler.');
+      if (st.pts.length === 2) {
+        const dpx = Math.hypot(st.pts[1].x - st.pts[0].x, st.pts[1].y - st.pts[0].y);
+        askNumber('Distance between the two points (mm)', 100, (mm) => { if (mm > 0) { st.ppm = dpx / mm; kv(); hint('Scale set: ' + st.ppm.toFixed(1) + ' px/mm. Next, pick something white or a grey card.'); } });
+      }
+    } else if (st.mode === 'neutral') {
+      const d = fctx.getImageData(Math.max(0, p.x - 4), Math.max(0, p.y - 4), 9, 9).data;
+      const avg = [0, 1, 2].map((k) => { let a = 0; for (let i = k; i < d.length; i += 4) a += d[i]; return a / (d.length / 4); });
+      const lum = (avg[0] + avg[1] + avg[2]) / 3;
+      const target = lum < 170 ? 119 : 240;
+      st.wb = avg.map((v) => +(target / Math.max(1, v)).toFixed(4)); st.wbPt = p; kv(); draw();
+      hint((target === 119 ? 'Grey card' : 'White') + ' reference set. Now draw the analysis area.');
+    } else if (st.mode === 'area') { drag = p; st.crop = { x: p.x, y: p.y, w: 1, h: 1 }; cv.setPointerCapture(e.pointerId); }
+  };
+  cv.onpointermove = (e) => { if (!drag) return; const p = pos(e); st.crop = { x: Math.max(0, Math.min(drag.x, p.x)), y: Math.max(0, Math.min(drag.y, p.y)), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) }; draw(); };
+  cv.onpointerup = () => { if (!drag) return; drag = null; if (st.crop.w < 40 || st.crop.h < 40) { st.crop = null; hint('That box is too small. Drag a larger one.'); } else hint('Area set. Press Analyse.'); kv(); draw(); };
+  $('#mk').onchange = (e) => { st.showMask = e.target.checked; draw(); };
+  $('#doAn').onclick = () => {
+    if (!st.ppm) return hint('Set the scale first: click two points on the ruler.');
+    if (!st.crop) return hint('Draw the analysis area first.');
+    const MAX = 2.5e6; let c = st.crop;
+    if (c.w * c.h > MAX) { const k = Math.sqrt(MAX / (c.w * c.h)); c = { x: Math.round(c.x + (c.w * (1 - k)) / 2), y: Math.round(c.y + (c.h * (1 - k)) / 2), w: Math.round(c.w * k), h: Math.round(c.h * k) }; st.crop = c; }
+    const px = fctx.getImageData(c.x, c.y, c.w, c.h).data;
+    const m = S.analyse(px, c.w, c.h, st.ppm, { wb: st.wb || undefined });
+    const md = new ImageData(c.w, c.h);
+    for (let i = 0; i < m.mask.length; i++) { if (m.mask[i] === 1) { md.data[i * 4] = 229; md.data[i * 4 + 2] = 126; md.data[i * 4 + 3] = 230; } else if (m.mask[i] === 2) { md.data[i * 4] = 0; md.data[i * 4 + 1] = 230; md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = 230; } }
+    st.mask = md; delete m.mask; st.measure = m;
+    kv(); draw(); showResults(s, st, full, true);
+    hint('Analysed. Tick "Show detected flecks" to check detection, then Save. Pink = dark flecks, cyan = light flecks.');
+  };
+  const commit = async () => {
+    Object.assign(s, { testId: $('#smT').value, face: $('#smF').value, method: $('#smM').value, date: $('#smD').value, notes: $('#smN').value, exclude: $('#smX').checked, ppm: st.ppm, crop: st.crop, wb: st.wb, measure: st.measure });
+    if (s.testId) s.sessionId = '';
+    await save('samples', s);
+  };
+  $('#smS').onclick = async () => { try { await commit(); closeModal(); route(true); toast(s.measure ? 'Saved. Calibration updated.' : 'Saved'); } catch (e) { $('#smE').textContent = e.message; } };
+  if ($('#smNext')) $('#smNext').onclick = async () => { try { await commit(); openSample(next, queue); } catch (e) { $('#smE').textContent = e.message; } };
+  $('#smDel').onclick = () => confirmBox('Delete this photo?', async () => { await remove('samples', s.id); api('/asset/' + s.asset, { method: 'DELETE' }).catch(() => {}); if (s.thumb) api('/asset/' + s.thumb, { method: 'DELETE' }).catch(() => {}); closeModal(); route(true); });
+}
+function showResults(s, st, full, fresh) {
+  const m = st.measure, t = byId('tests', $('#smT') ? $('#smT').value : s.testId);
+  const method = $('#smM') ? $('#smM').value : s.method, face = $('#smF') ? $('#smF').value : s.face;
+  const key = face === 'internal' ? 'internal' : method;
+  let pred = '';
+  if (t && S.METHODS[key]) {
+    const c = S.classes(t, pal()), f = factors(key);
+    pred = `<tr><td>Predicted before this photo</td><td class="n">${(c.massD * f.covD * 100).toFixed(1)}%</td><td class="n">${(c.massL * f.covL * 100).toFixed(1)}%</td><td class="n">${((c.massD * f.covD + c.massL * f.covL) * 100).toFixed(1)}%</td></tr>`;
+  }
+  $('#anOut').innerHTML = `<table class="mtable"><tr><th></th><th class="n">Dark flecks</th><th class="n">Light flecks</th><th class="n">Total</th></tr>
+    <tr><td>Face covered</td><td class="n">${m.dark.coverage}%</td><td class="n">${m.light.coverage}%</td><td class="n"><b>${m.total}%</b></td></tr>
+    ${pred}
+    <tr><td>Flecks per cm²</td><td class="n">${m.dark.perCm2}</td><td class="n">${m.light.perCm2}</td><td></td></tr>
+    <tr><td>Median size</td><td class="n">${m.dark.dMedian} mm</td><td class="n">${m.light.dMedian} mm</td><td></td></tr>
+    <tr><td>90% smaller than</td><td class="n">${m.dark.dP90} mm</td><td class="n">${m.light.dP90} mm</td><td></td></tr>
+    <tr><td>Colour</td><td class="n">${m.dark.colour ? swatch(m.dark.colour) + m.dark.colour : ''}</td><td class="n">${m.light.colour ? swatch(m.light.colour) + m.light.colour : ''}</td><td class="n">Base ${swatch(m.base)}${m.base}</td></tr></table>
+    ${t && S.METHODS[key] ? `<div class="cmp"><div><canvas id="cmpA"></canvas>Photo, analysis area</div><div><canvas id="cmpB"></canvas>Simulated at the same scale (${esc(S.METHODS[key].label)})</div></div>` : '<p class="help">Assign a test and a moulding method to compare against the simulation and use this photo for calibration.</p>'}`;
+  if (!(t && S.METHODS[key]) || !st.crop) return;
+  const c = st.crop, k = Math.min(1, 520 / Math.max(c.w, c.h));
+  const a = $('#cmpA'), b = $('#cmpB');
+  a.width = b.width = Math.round(c.w * k); a.height = b.height = Math.round(c.h * k);
+  a.getContext('2d').drawImage(full, c.x, c.y, c.w, c.h, 0, 0, a.width, a.height);
+  S.render(b, t, factors(key), c.w / st.ppm, palFor(true), { key, bar: false });
+}
+
+/* ---------- modal helpers ---------- */
+function modal(html, narrow) { $('#mbody').innerHTML = html; $('#mbox').classList.toggle('narrow', !!narrow); $('#modal').classList.remove('hide'); document.body.style.overflow = 'hidden'; }
+function closeModal() { $('#modal').classList.add('hide'); document.body.style.overflow = ''; $('#mbody').innerHTML = ''; }
+$('#mclose').onclick = closeModal;
+$('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').classList.contains('hide') && !$('#mini')) closeModal(); });
+function mini(html, onok) {
+  const d = document.createElement('div'); d.id = 'mini'; d.className = 'modal'; d.style.zIndex = 60;
+  d.innerHTML = `<div class="mbox narrow">${html}<p style="display:flex;gap:8px;margin-bottom:0"><button class="btn dark" data-ok>OK</button><button class="btn" data-no>Cancel</button></p></div>`;
+  document.body.appendChild(d);
+  const done = (ok) => { const v = d.querySelector('input') ? d.querySelector('input').value : null; d.remove(); if (ok) onok(v); };
+  d.querySelector('[data-ok]').onclick = () => done(true); d.querySelector('[data-no]').onclick = () => done(false);
+  const i = d.querySelector('input'); if (i) { i.focus(); i.select(); i.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }; }
+}
+function confirmBox(msg, fn) { mini(`<p style="margin-top:0">${esc(msg)}</p>`, fn); }
+function askNumber(label, def, fn) { mini(`<label class="fld"><span>${esc(label)}</span><input type="number" min="0" step="any" value="${def}"></label>`, (v) => fn(+v)); }
+
+/* ---------- samples ---------- */
+const SF = { face: '', method: '', test: '', state: '' };
+function vSamples() {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Samples');
+  const list = D.samples.filter((s) => (!SF.face || s.face === SF.face) && (!SF.method || s.method === SF.method) && (!SF.test || (SF.test === '-' ? !s.testId : s.testId === SF.test)) && (!SF.state || (SF.state === 'measured' ? s.measure : SF.state === 'scaled' ? s.ppm && !s.measure : !s.ppm))).sort((a, b) => (b.created || 0) - (a.created || 0));
+  const sel = (k, opts) => `<select data-f="${k}"><option value="">${{ face: 'All faces', method: 'All methods', test: 'All tests', state: 'Any state' }[k]}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${SF[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  $('#view').innerHTML = `<div class="filters">${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'Unassigned']].concat(sorted(D.tests, 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
+    <span style="color:var(--muted);font-size:12.5px">${list.length} photos</span>${canEdit() ? '<button class="btn pink" id="addAny" style="margin-left:auto">Add photos</button>' : ''}</div>
+    <div class="grid">${list.map(sampleCard).join('') || '<div class="empty">No photos match.</div>'}</div>`;
+  $$('[data-f]').forEach((s) => (s.onchange = () => { SF[s.dataset.f] = s.value; vSamples(); }));
+  $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+  if ($('#addAny')) $('#addAny').onclick = () => addPhotos('');
+}
+
+/* ---------- simulator ---------- */
+let SIM = null;
+function vSim(tid) {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Simulator');
+  const src = (tid && byId('tests', tid)) || (SIM && SIM.t) || byId('tests', 't11') || D.tests[0] || { name: 'Mix', baseA: 'Nile Clay', speckles: [] };
+  SIM = SIM && !tid ? SIM : { t: JSON.parse(JSON.stringify(src)), key: (SIM && SIM.key) || 'multimix', fov: (SIM && SIM.fov) || 100, learned: !!(SIM && SIM.learned) };
+  const t = SIM.t, P = palFor(SIM.learned);
+  const bopts = (v) => Object.keys(P.bases).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const sopts = (v) => Object.keys(P.speckles).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option${P.speckles[v] ? '' : ' selected'}>Custom</option>`;
+  const M = MODEL[SIM.key];
+  $('#view').innerHTML = `<div class="simwrap"><div class="recipe">
+    <div class="lbl" style="margin-top:0">Start from a test</div>
+    <select id="siT" style="width:100%;border:1px solid var(--soft);padding:6px">${sorted(D.sessions).map((se) => `<optgroup label="${esc(se.name)}">${sorted(D.tests.filter((x) => x.sessionId === se.id)).map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.name)}${x.status === 'selected' ? ' ★' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="lbl">Recipe (per 1kg base)</div>
+    <div class="row"><b>Base Colour</b><select id="siA">${bopts(t.baseA)}</select></div>
+    <div class="row"><b>Blend with</b><select id="siB"><option value="">None</option>${bopts(t.baseB)}</select></div>
+    ${t.baseB ? `<div class="row"><b>Second base %</b><input id="siBl" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
+    ${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}"><input type="color" value="${esc(S.speckHex(s, P))}"><select>${sopts(s.name)}</select><input type="number" min="0" step="1" value="${esc(s.g)}"><input type="number" min="0.1" max="6" step="0.1" value="${esc(s.size || 1.2)}"><button class="x">×</button></div></div>`).join('')}
+    <div class="row"><b></b><span><button class="link" id="siAdd">+ Add speckle</button></span></div>
+    <div class="row"><b>Load</b><span>${loadPct(t)}%</span></div>
+    <div class="lbl">External face method</div>
+    <div class="seg">${['single', 'multinon', 'multimix', 'twoshot'].map((k) => `<button data-k="${k}" class="${k === SIM.key ? 'on' : ''}">${esc(S.METHODS[k].label.replace('Multi axis, ', 'Multi · '))}</button>`).join('')}</div>
+    <p style="font-size:12px;color:#555">${statusChip(M.status)} ${M.n ? `Learned from ${M.n} measured photo${M.n > 1 ? 's' : ''}.` : 'No measured photos yet: using the starting estimate.'}</p>
+    <div class="lbl">Field of view</div>
+    <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[50, 100, 200].map((f) => `<button data-fov="${f}" class="${f === SIM.fov ? 'on' : ''}">${f} mm</button>`).join('')}</div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:12px"><input type="checkbox" id="siL" ${SIM.learned ? 'checked' : ''} ${Object.keys(LEARNED).length ? '' : 'disabled'}> Use base colours learned from photos ${Object.keys(LEARNED).length ? '(' + Object.keys(LEARNED).length + ')' : '(none yet)'}</label>
+    ${canEdit() ? '<p><button class="btn" id="siSave">Save as a planned test</button></p>' : ''}
+  </div><div>
+    <div class="simfaces"><figure style="margin:0"><canvas id="siI" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">Internal Face <small style="font-weight:500;color:var(--muted)">${MODEL.internal.n} measured</small></figcaption></figure>
+    <figure style="margin:0"><canvas id="siE" width="640" height="640"></canvas><figcaption style="font-weight:600;margin-top:6px">External Face <small style="font-weight:500;color:var(--muted)">${esc(S.METHODS[SIM.key].label)}</small></figcaption></figure></div>
+    <p style="font-size:12px;color:var(--muted)">Bar = 10mm. Coverage, fleck size and colour strength come from the calibration page. Internal face uses the internal calibration.</p>
+  </div></div>`;
+  const draw = () => { S.render($('#siI'), t, factors('internal'), SIM.fov, P, { key: 'internal' }); S.render($('#siE'), t, factors(SIM.key), SIM.fov, P, { key: SIM.key }); };
+  requestAnimationFrame(draw);
+  const re = () => vSim();
+  $('#siT').onchange = (e) => { SIM.t = JSON.parse(JSON.stringify(byId('tests', e.target.value))); re(); };
+  $('#siA').onchange = (e) => { t.baseA = e.target.value; re(); };
+  $('#siB').onchange = (e) => { t.baseB = e.target.value; re(); };
+  if ($('#siBl')) $('#siBl').onchange = (e) => { t.blend = +e.target.value || 50; re(); };
+  $$('.sprow').forEach((row) => { const s = t.speckles[+row.dataset.i]; const [col, sel, g, sz, x] = row.children;
+    col.oninput = () => { s.color = col.value; s.name = 'Custom'; draw(); }; col.onchange = re;
+    sel.onchange = () => { if (sel.value !== 'Custom') { s.name = sel.value; delete s.color; } re(); };
+    g.oninput = () => { s.g = +g.value || 0; draw(); }; g.onchange = re;
+    sz.oninput = () => { s.size = +sz.value || 1.2; draw(); };
+    x.onclick = () => { t.speckles.splice(+row.dataset.i, 1); re(); }; });
+  $('#siAdd').onclick = () => { t.speckles.push({ name: 'White', g: 50, size: 1.2 }); re(); };
+  $$('[data-k]').forEach((b) => (b.onclick = () => { SIM.key = b.dataset.k; re(); }));
+  $$('[data-fov]').forEach((b) => (b.onclick = () => { SIM.fov = +b.dataset.fov; re(); }));
+  $('#siL').onchange = (e) => { SIM.learned = e.target.checked; re(); };
+  if ($('#siSave')) $('#siSave').onclick = () => {
+    const opts = sorted(D.sessions).map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    mini(`<label class="fld"><span>Session</span><select id="miS">${opts}</select></label><label class="fld"><span>Name</span><input id="miN" value="${esc((t.name || 'Mix') + ' variant')}"></label>`, () => {});
+    const ok = $('#mini [data-ok]'); const sid = () => $('#miS').value, nm = () => $('#miN').value;
+    ok.onclick = async () => { const a = sid(), n = nm(); $('#mini').remove(); const c = JSON.parse(JSON.stringify(t)); delete c.id; delete c._updated; delete c._by; c.name = n || 'Mix'; c.status = 'planned'; c.notes = 'Saved from the simulator.'; await newTest(a, c); };
+  };
+}
+
+/* ---------- calibration ---------- */
+function vCalib() {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Calibration');
+  const P = pal();
+  const rows = Object.keys(S.METHODS).map((k) => {
+    const m = MODEL[k], pr = S.METHODS[k].prior;
+    const cell = (f, d = 2) => `<td class="n">${m[f].toFixed(d)}${m[f + 'Sd'] != null ? `<br><small style="color:var(--muted)">±${m[f + 'Sd'].toFixed(d)}</small>` : ''}<br><small style="color:var(--muted)">start ${pr[f]}</small></td>`;
+    return `<tr><td><b>${esc(S.METHODS[k].label)}</b><br>${statusChip(m.status)}</td><td class="n">${m.n}</td>${cell('covL')}${cell('covD')}${cell('size')}${cell('alpha')}</tr>`;
+  }).join('');
+  const measured = D.samples.filter((s) => s.measure).sort((a, b) => (b.created || 0) - (a.created || 0));
+  const mrows = measured.map((s) => {
+    const t = byId('tests', s.testId), key = s.face === 'internal' ? 'internal' : s.method;
+    let pred = '—';
+    if (t && S.METHODS[key]) { const c = S.classes(t, P), f = factors(key); pred = ((c.massD * f.covD + c.massL * f.covL) * 100).toFixed(1) + '%'; }
+    return `<tr data-sample="${esc(s.id)}" style="cursor:pointer"><td><img src="${blobUrl(s.thumb || s.asset)}" style="width:44px;height:44px;object-fit:cover;display:block"></td><td>${esc(t ? t.name : 'Unassigned')}<br><small style="color:var(--muted)">${esc(FACES[s.face] || '')} · ${esc(METH[s.method] || '')}</small></td>
+      <td class="n">${s.measure.total}%</td><td class="n">${pred}</td><td class="n">${s.measure.dark.dMedian} / ${s.measure.light.dMedian}</td><td>${s.exclude ? '<span class="chip m">Excluded</span>' : !t || !S.METHODS[key] ? '<span class="chip m">Not used</span>' : '<span class="chip g">Used</span>'}</td></tr>`;
+  }).join('');
+  const lb = Object.entries(LEARNED).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${swatch(P.bases[k] || '#999')}${esc(P.bases[k] || '')}</td><td>${swatch(v.hex)}${esc(v.hex)}</td><td class="n">${v.n}</td></tr>`).join('');
+  $('#view').innerHTML = `<div style="max-width:980px">
+    <p style="max-width:720px">Every photo with a scale and an analysis feeds this page. Each one compares how much speckle shows on the photo with how much was charged, and the simulator uses the running average. The starting estimate counts as one photo, so measured photos take over quickly. It is a statistical calibration, not a physics simulation: it gets better as more photos of each method are logged.</p>
+    <table class="tbl"><tr><th>Method</th><th class="n">Photos</th><th class="n">Light speckle shown<br>per unit charged</th><th class="n">Dark speckle shown<br>per unit charged</th><th class="n">Fleck size<br>vs granule</th><th class="n">Colour<br>strength</th></tr>${rows}</table>
+    <p style="font-size:12px;color:var(--muted)">Light and dark are judged against the base colour. A value of 0.5 means half as much of the face shows that speckle as its share of the mix by weight. Status: Prior only (no photos), Early (1 to 2), Fitted (3 or more).</p>
+    <div class="h3">Measured photos</div>
+    ${mrows ? `<table class="tbl"><tr><th></th><th>Test</th><th class="n">Measured</th><th class="n">Model now</th><th class="n">Median fleck mm<br>dark / light</th><th>Calibration</th></tr>${mrows}</table>` : '<div class="empty">No measured photos yet.</div>'}
+    <div class="h3">Base colours learned from photos</div>
+    ${lb ? `<table class="tbl"><tr><th>Base</th><th>Report swatch</th><th>From photos</th><th class="n">Photos</th></tr>${lb}</table><p style="font-size:12px;color:var(--muted)">Only photos with a white or grey card reference and a single base count. Switch them on in the simulator.</p>` : '<div class="empty">None yet. Pick a white or grey card reference when analysing a photo to start learning base colours.</div>'}
+  </div>`;
+  $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
+}
+
+/* ---------- team ---------- */
+async function vTeam() {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Team');
+  if (!D.me.admin) { $('#view').innerHTML = '<p class="empty">Admins only.</p>'; return; }
+  $('#view').innerHTML = '<p>Loading…</p>';
+  const [mem, inv] = await Promise.all([api('/members'), api('/invites')]);
+  const ro = (v) => ['admin', 'editor', 'viewer'].map((r) => `<option${r === v ? ' selected' : ''}>${r}</option>`).join('');
+  $('#view').innerHTML = `<div style="max-width:900px">
+    <div class="h3" style="margin-top:0">Members</div>
+    <table class="tbl"><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr>${mem.map((u) => `<tr><td>${esc(u.name)}${u.owner ? ' <span class="chip m">Owner</span>' : ''}</td><td>${esc(u.email)}</td><td>${u.owner ? 'admin' : `<select data-role="${esc(u.id)}"><option value=""${u.role ? '' : ' selected'}>no access</option>${ro(u.role)}</select>`}</td><td>${u.owner || !u.role ? '' : `<button class="link" data-rm="${esc(u.id)}">Remove access</button>`}</td></tr>`).join('')}</table>
+    <p style="font-size:12px;color:var(--muted)">Admin: everything. Editor: add tests, sessions and photos, and run analyses. Viewer: read only.</p>
+    <div class="h3">Invite codes</div>
+    <div class="filters"><input id="ivL" placeholder="Label, e.g. Melro team" style="border:1px solid var(--soft);padding:6px"><select id="ivR">${ro('editor')}</select>
+      <label style="font-size:12.5px">Uses <input id="ivM" type="number" min="1" max="100" value="1" style="width:56px;border:1px solid var(--soft);padding:5px"></label>
+      <label style="font-size:12.5px">Expires in days <input id="ivD" type="number" min="0" max="365" value="14" style="width:60px;border:1px solid var(--soft);padding:5px"></label><button class="btn dark" id="ivGo">Create code</button></div>
+    <table class="tbl"><tr><th>Code</th><th>Label</th><th>Role</th><th class="n">Used</th><th>Expires</th><th></th></tr>${inv.map((i) => `<tr><td><b>${esc(i.code)}</b> <button class="link" data-copy="${esc(i.code)}">Copy</button></td><td>${esc(i.label)}</td><td>${esc(i.role)}</td><td class="n">${i.used} / ${i.max}</td><td>${i.exp ? new Date(i.exp).toLocaleDateString('en-AU') : 'Never'}</td><td><button class="link" data-del="${esc(i.code)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">No codes yet.</td></tr>'}</table>
+  </div>`;
+  $$('[data-role]').forEach((s) => (s.onchange = async () => { try { if (!s.value) await api('/members/' + s.dataset.role, { method: 'DELETE' }); else await api('/members/' + s.dataset.role, { method: 'PUT', json: { role: s.value } }); toast('Updated'); vTeam(); } catch (e) { toast(e.message); } }));
+  $$('[data-rm]').forEach((b) => (b.onclick = () => confirmBox('Remove this person’s access? They are signed out straight away.', async () => { await api('/members/' + b.dataset.rm, { method: 'DELETE' }); vTeam(); })));
+  $$('[data-del]').forEach((b) => (b.onclick = async () => { await api('/invites/' + b.dataset.del, { method: 'DELETE' }); vTeam(); }));
+  $$('[data-copy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast('Copy blocked: select the code instead'); } }));
+  $('#ivGo').onclick = async () => { const r = await api('/invites', { method: 'POST', json: { label: $('#ivL').value, role: $('#ivR').value, max: $('#ivM').value, days: $('#ivD').value } }); toast('Created ' + r.code); vTeam(); };
+}
+
+/* ---------- settings ---------- */
+function vSettings() {
+  title('TSA · Noise X Plastic Panel Prototyping', 'Settings');
+  const P = JSON.parse(JSON.stringify(pal())), ad = D.me.admin;
+  const list = (k) => Object.entries(P[k]).map(([n, h]) => `<div class="row" style="grid-template-columns:28px 1fr 90px 20px"><input type="color" data-pk="${k}" data-pn="${esc(n)}" value="${esc(h)}" ${ad ? '' : 'disabled'}><span>${esc(n)}</span><code style="font-size:12px">${esc(h)}</code>${ad ? `<button class="x" data-prm="${k}" data-pn="${esc(n)}">×</button>` : ''}</div>`).join('');
+  $('#view').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px;max-width:1000px">
+    <div class="recipe"><div class="h3" style="margin-top:0">Base colours</div>${list('bases')}${ad ? '<div class="row"><b></b><span><button class="link" data-padd="bases">+ Add base colour</button></span></div>' : ''}</div>
+    <div class="recipe"><div class="h3" style="margin-top:0">Speckle colours</div>${list('speckles')}${ad ? '<div class="row"><b></b><span><button class="link" data-padd="speckles">+ Add speckle colour</button></span></div>' : ''}</div>
+    <div><div class="h3" style="margin-top:0">Your account</div>
+      <label class="fld"><span>Current password</span><input id="pw0" type="password" autocomplete="current-password"></label>
+      <label class="fld"><span>New password</span><input id="pw1" type="password" autocomplete="new-password" minlength="8"></label>
+      <div class="err" id="pwE"></div><button class="btn dark" id="pwGo">Change password</button>
+      ${ad ? `<div class="h3">Project</div><label class="fld"><span>Project name (footer)</span><input id="prj" value="${esc(D.settings.project || '')}"></label><button class="btn" id="prjGo">Save</button>
+      <div class="h3">Backup</div><p style="font-size:12.5px">Copies the catalogue (sessions, tests, photo records and measurements) as JSON. Photos themselves stay in the database.</p><button class="btn" id="bk">Copy backup</button>` : ''}
+    </div></div>
+    <p style="font-size:12px;color:var(--muted);max-width:700px">Base colours start from the Session 2 report swatches. Terrain was sampled from the T12 internal photo. Changing a colour changes every test and simulation that uses it.</p>`;
+  const persist = async () => { D.settings.palette = P; await save('settings', Object.assign({ id: 'main' }, D.settings)); refit(); vSettings(); toast('Saved'); };
+  $$('[data-pk]').forEach((i) => (i.onchange = () => { P[i.dataset.pk][i.dataset.pn] = i.value; persist(); }));
+  $$('[data-prm]').forEach((b) => (b.onclick = () => { const used = D.tests.some((t) => t.baseA === b.dataset.pn || t.baseB === b.dataset.pn || (t.speckles || []).some((s) => s.name === b.dataset.pn)); if (used) return toast('That colour is used by a test.'); delete P[b.dataset.prm][b.dataset.pn]; persist(); }));
+  $$('[data-padd]').forEach((b) => (b.onclick = () => mini(`<label class="fld"><span>Name</span><input id="pnN"></label><label class="fld"><span>Colour</span><input id="pnC" type="color" value="#999999" style="height:40px"></label>`, () => {}) || (() => { $('#mini [data-ok]').onclick = () => { const n = $('#pnN').value.trim(), c = $('#pnC').value; $('#mini').remove(); if (n) { P[b.dataset.padd][n] = c; persist(); } }; })()));
+  $('#pwGo').onclick = async () => { try { await api('/password', { method: 'POST', json: { current: $('#pw0').value, next: $('#pw1').value } }); toast('Password changed'); $('#pw0').value = $('#pw1').value = ''; $('#pwE').textContent = ''; } catch (e) { $('#pwE').textContent = e.message; } };
+  if ($('#prjGo')) $('#prjGo').onclick = async () => { D.settings.project = $('#prj').value.trim(); await save('settings', Object.assign({ id: 'main' }, D.settings)); $('#fProject').textContent = D.settings.project; toast('Saved'); };
+  if ($('#bk')) $('#bk').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ exported: new Date().toISOString(), settings: D.settings, sessions: D.sessions, tests: D.tests, samples: D.samples }, null, 1)); toast('Backup copied'); } catch (e) { toast('Copy blocked by the browser'); } };
+}
+
+boot().catch((e) => { document.body.innerHTML = '<p style="padding:30px">Could not start: ' + esc(e.message) + '</p>'; });
+</script>
+</body>
+</html>

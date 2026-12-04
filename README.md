@@ -1,0 +1,29 @@
+# Speckle Lab
+
+Sample catalogue and speckle calibration for the Noise X Plastic Panel prototyping (Modus Fōrma for TSA). Password protected, team access by invite code.
+
+- **Catalogue**: sessions and tests laid out like the Session 2 report, with photos logged against each test (prototype, external face, internal face, overview) and moulding method.
+- **Measure**: on any photo, set the scale from a ruler, pick a white or grey reference, draw an area and analyse. The app counts dark and light flecks, coverage, fleck size and colour.
+- **Learning**: every measured photo updates the calibration for its moulding method (how much charged speckle shows on the face, fleck size, colour strength) and, with a neutral reference, the real base colour. The simulator uses it straight away. This is statistical calibration, not physics.
+- **Simulator**: render any recipe for internal and external faces by method, save it as a planned test.
+
+## Stack
+
+One Cloudflare Worker (`src/index.js`) serving `public/` and a D1 database. Photos are stored in D1 in chunks (R2 not needed). Seed data (Session 2 tests, report photos and the T11 3D shape measurements) loads when the first account is created.
+
+## One time setup
+
+1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `jylye/speckle-lab`. Leave build command empty, deploy command `npx wrangler deploy`. The D1 database is created on first deploy.
+2. Worker → Settings → Variables and secrets → add secret `INVITE_CODE` (any phrase). Redeploy.
+3. Open the site, choose create account, use that phrase. The first account is the admin. Invite others from Team.
+
+Every push to `main` redeploys.
+
+## Local
+
+```
+npm install
+echo INVITE_CODE=testcode > .dev.vars
+npx wrangler dev --port 8799
+node test/worker.test.mjs   # on a fresh local database
+```
