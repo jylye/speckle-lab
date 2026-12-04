@@ -48,7 +48,7 @@ a{color:inherit}
   html body .tests{grid-template-columns:1fr;gap:22px}
   html body .btn{padding:10px 14px;font-size:14px}
   html body .vbtn{padding:10px 16px;font-size:14px;flex:1;justify-content:center}
-  html body .tclose{top:calc(env(safe-area-inset-top) + 60px);right:12px;width:44px;height:44px}
+  html body .tclose{top:calc(var(--hdr,60px) + 10px);right:12px;width:44px;height:44px}
   html body .faces{grid-template-columns:1fr 1fr;gap:12px}
   html body .faces figcaption{font-size:14px}
   html body .sims{grid-template-columns:1fr 1fr}
@@ -201,7 +201,7 @@ footer span:last-child{text-align:right}
 
 <style>
 /* test page */
-.tclose{position:fixed;right:22px;top:72px;z-index:15;width:40px;height:40px;border:1.5px solid var(--ink);background:#fff;font-size:24px;line-height:1;cursor:pointer}
+.tclose{position:fixed;right:22px;top:calc(var(--hdr,54px) + 14px);z-index:15;width:40px;height:40px;border:1.5px solid var(--ink);background:#fff;font-size:24px;line-height:1;cursor:pointer}
 .votes{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
 .vbtn{border:1.5px solid var(--ink);background:#fff;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;display:flex;gap:6px;align-items:center}
 .vbtn.on.up{background:var(--green);border-color:var(--green);color:#fff}
@@ -1093,6 +1093,8 @@ function vSettings() {
   if ($('#bk')) $('#bk').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ exported: new Date().toISOString(), settings: D.settings, sessions: D.sessions, tests: D.tests, samples: D.samples }, null, 1)); toast('Backup copied'); } catch (e) { toast('Copy blocked by the browser'); } };
 }
 
+// Keep fixed controls (the test page ×) just below the header, whatever its height on this device.
+(() => { const h = document.querySelector('#app header'); const set = () => document.documentElement.style.setProperty('--hdr', h.getBoundingClientRect().height + 'px'); if (window.ResizeObserver) new ResizeObserver(set).observe(h); window.addEventListener('resize', set); set(); })();
 ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));
 boot().catch((e) => { document.body.innerHTML = '<p style="padding:30px">Could not start: ' + esc(e.message) + '</p>'; });
 </script>
