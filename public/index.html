@@ -134,12 +134,15 @@ footer span:last-child{text-align:right}
 .vbtn.on.up{background:var(--green);border-color:var(--green);color:#fff}
 .vbtn.on.dn{background:var(--pink);border-color:var(--pink);color:#fff}
 .vbtn:disabled{opacity:.5;cursor:default}
-.tgrid{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:34px}
+.tgrid{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:34px}
 @media (max-width:900px){.tgrid{grid-template-columns:1fr}}
 .recipe .row{border-top:1.5px solid var(--ink);padding:6px;display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:center;font-size:13px}
 .recipe .row b{font-weight:700}
 .recipe input,.recipe select{border:1px solid var(--soft);padding:4px 6px;width:100%;min-width:0;background:#fff}
-.sprow{display:grid;grid-template-columns:22px minmax(80px,1fr) 48px 42px 14px;gap:4px;align-items:center}
+.sprow{display:grid;grid-template-columns:22px minmax(90px,1fr) 62px 54px 14px;gap:4px;align-items:center}
+.sprow input[type=number]{padding:4px 5px;text-align:right;-moz-appearance:textfield}
+.sprow input[type=number]::-webkit-inner-spin-button,.sprow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.sphead{display:grid;grid-template-columns:22px minmax(90px,1fr) 62px 54px 14px;gap:4px;font-size:10.5px;color:var(--muted);text-align:right}
 .recipe input[type=checkbox]{width:auto}
 .sprow input[type=color]{width:22px;height:22px;padding:0;border:1px solid var(--soft)}
 .x{border:0;background:none;cursor:pointer;color:var(--muted);font-size:16px;padding:0}
@@ -194,7 +197,7 @@ footer span:last-child{text-align:right}
 .tbl th,.tbl td{border-top:1.5px solid var(--ink);padding:7px 6px;text-align:left;vertical-align:top}
 .tbl th{font-size:11px;letter-spacing:.05em;text-transform:uppercase}
 .tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
-.simwrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:26px}
+.simwrap{display:grid;grid-template-columns:400px minmax(0,1fr);gap:26px}
 @media (max-width:900px){.simwrap{grid-template-columns:1fr}}
 .simfaces{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .simfaces canvas{width:100%;aspect-ratio:1;display:block}
@@ -491,11 +494,11 @@ function renderRecipe(t, ed) {
     <div class="row"><b>Base Colour</b><select id="rBaseA">${bopts(t.baseA)}</select></div>
     <div class="row"><b>Blend with</b><select id="rBaseB"><option value="">None</option>${bopts(t.baseB)}</select></div>
     ${t.baseB ? `<div class="row"><b>Second base %</b><input id="rBlend" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
-    ${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}">
+    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>g per kg</span><span>mm</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}">
       <input type="color" value="${esc(S.speckHex(s, P))}" title="Colour"><select>${sopts(s.name)}</select>
       <input type="number" min="0" step="1" value="${esc(s.g)}" title="Grams per 1kg base"><input type="number" min="0.1" max="6" step="0.1" value="${esc(s.size || 1.2)}" title="Granule size mm">
       <button class="x" title="Remove">×</button></div></div>`).join('')}
-    <div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button> <span style="color:var(--muted);font-size:11px">grams per 1kg · granule mm</span></span></div>
+    <div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button></span></div>
     <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
   const commit = (rerender) => save('tests', t).then(() => { if (rerender) vTest(t.id); else toast('Saved'); }).catch((e) => toast(e.message));
   $('#rName').onchange = (e) => { t.name = e.target.value.trim() || t.name; $('#tName').textContent = t.name; commit(); };
@@ -739,7 +742,7 @@ function vSim(tid) {
     <div class="row"><b>Base Colour</b><select id="siA">${bopts(t.baseA)}</select></div>
     <div class="row"><b>Blend with</b><select id="siB"><option value="">None</option>${bopts(t.baseB)}</select></div>
     ${t.baseB ? `<div class="row"><b>Second base %</b><input id="siBl" type="number" min="5" max="95" step="5" value="${esc(t.blend || 50)}"></div>` : ''}
-    ${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}"><input type="color" value="${esc(S.speckHex(s, P))}"><select>${sopts(s.name)}</select><input type="number" min="0" step="1" value="${esc(s.g)}"><input type="number" min="0.1" max="6" step="0.1" value="${esc(s.size || 1.2)}"><button class="x">×</button></div></div>`).join('')}
+    ${(t.speckles || []).length ? '<div class="row"><b></b><div class="sphead"><span></span><span style="text-align:left">Speckle</span><span>g per kg</span><span>mm</span><span></span></div></div>' : ''}${(t.speckles || []).map((s, i) => `<div class="row"><b>Speckle</b><div class="sprow" data-i="${i}"><input type="color" value="${esc(S.speckHex(s, P))}"><select>${sopts(s.name)}</select><input type="number" min="0" step="1" value="${esc(s.g)}"><input type="number" min="0.1" max="6" step="0.1" value="${esc(s.size || 1.2)}"><button class="x">×</button></div></div>`).join('')}
     <div class="row"><b></b><span><button class="link" id="siAdd">+ Add speckle</button></span></div>
     <div class="row"><b>Load</b><span>${loadPct(t)}%</span></div>
     <div class="lbl">External face method</div>
