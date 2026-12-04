@@ -708,15 +708,16 @@ function confirmBox(msg, fn) { mini(`<p style="margin-top:0">${esc(msg)}</p>`, f
 function askNumber(label, def, fn) { mini(`<label class="fld"><span>${esc(label)}</span><input type="number" min="0" step="any" value="${def}"></label>`, (v) => fn(+v)); }
 
 /* ---------- samples ---------- */
-const SF = { face: '', method: '', test: '', state: '' };
+const SF = { session: '', face: '', method: '', test: '', state: '' };
+const sessOf = (s) => { const t = byId('tests', s.testId); return t ? t.sessionId : s.sessionId || ''; };
 function vSamples() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Samples');
-  const list = D.samples.filter((s) => (!SF.face || s.face === SF.face) && (!SF.method || s.method === SF.method) && (!SF.test || (SF.test === '-' ? !s.testId : s.testId === SF.test)) && (!SF.state || (SF.state === 'measured' ? s.measure : SF.state === 'scaled' ? s.ppm && !s.measure : !s.ppm))).sort((a, b) => (b.created || 0) - (a.created || 0));
-  const sel = (k, opts) => `<select data-f="${k}"><option value="">${{ face: 'All faces', method: 'All methods', test: 'All tests', state: 'Any state' }[k]}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${SF[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  $('#view').innerHTML = `<div class="filters">${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'Unassigned']].concat(sorted(D.tests, 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
+  const list = D.samples.filter((s) => (!SF.session || sessOf(s) === SF.session) && (!SF.face || s.face === SF.face) && (!SF.method || s.method === SF.method) && (!SF.test || (SF.test === '-' ? !s.testId : s.testId === SF.test)) && (!SF.state || (SF.state === 'measured' ? s.measure : SF.state === 'scaled' ? s.ppm && !s.measure : !s.ppm))).sort((a, b) => (b.created || 0) - (a.created || 0));
+  const sel = (k, opts) => `<select data-f="${k}"><option value="">${{ session: 'All sessions', face: 'All faces', method: 'All methods', test: 'All tests', state: 'Any state' }[k]}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${SF[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  $('#view').innerHTML = `<div class="filters">${sel('session', sorted(D.sessions).map((x) => [x.id, x.name]))}${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'Unassigned']].concat(sorted(D.tests.filter((t) => !SF.session || t.sessionId === SF.session), 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
     <span style="color:var(--muted);font-size:12.5px">${list.length} photos</span>${canEdit() ? '<button class="btn pink" id="addAny" style="margin-left:auto">Add photos</button>' : ''}</div>
     <div class="grid">${list.map(sampleCard).join('') || '<div class="empty">No photos match.</div>'}</div>`;
-  $$('[data-f]').forEach((s) => (s.onchange = () => { SF[s.dataset.f] = s.value; vSamples(); }));
+  $$('[data-f]').forEach((s) => (s.onchange = () => { SF[s.dataset.f] = s.value; if (s.dataset.f === 'session') SF.test = ''; vSamples(); }));
   $$('[data-sample]').forEach((el) => (el.onclick = () => openSample(el.dataset.sample)));
   if ($('#addAny')) $('#addAny').onclick = () => addPhotos('');
 }
