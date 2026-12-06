@@ -122,6 +122,130 @@
     return out;
   }
 
+
+  /* ---------- automatic calibration: ruler scale, white reference, clean area ---------- */
+  function dilate(m, w, h, r) {
+    const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { let run = 0; for (let x = 0; x < w + r; x++) { if (x < w && m[y * w + x]) run = r * 2 + 1; if (x - r >= 0 && x - r < w && run > 0) t[y * w + x - r] = 1; if (run > 0) run--; } }
+    for (let x = 0; x < w; x++) { let run = 0; for (let y = 0; y < h + r; y++) { if (y < h && t[y * w + x]) run = r * 2 + 1; if (y - r >= 0 && y - r < h && run > 0) o[(y - r) * w + x] = 1; if (run > 0) run--; } }
+    return o;
+  }
+  function downscale(px, w, h, maxDim) {
+    const k = Math.min(1, maxDim / Math.max(w, h)), sw = Math.max(1, Math.floor(w * k)), sh = Math.max(1, Math.floor(h * k));
+    const out = new Uint8ClampedArray(sw * sh * 4);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const sx = Math.min(w - 1, Math.floor((x + 0.5) / k)), sy = Math.min(h - 1, Math.floor((y + 0.5) / k)), a = (sy * w + sx) * 4, b = (y * sw + x) * 4; out[b] = px[a]; out[b + 1] = px[a + 1]; out[b + 2] = px[a + 2]; out[b + 3] = 255; }
+    return { px: out, w: sw, h: sh, k };
+  }
+  // Finds the white ruler, reads its tick spacing (1 mm) and the white reference colour.
+  function findRuler(sm, full) {
+    const w = sm.w, h = sm.h, n = w * h, a = sm.px;
+    let m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const r = a[i * 4], g = a[i * 4 + 1], b = a[i * 4 + 2], mn = Math.min(r, g, b), mx = Math.max(r, g, b); if (mn > 150 && mx - mn < 45) m[i] = 1; }
+    m = open2(open2(m, w, h), w, h);
+    const lab = new Int32Array(n), stack = new Int32Array(n); let best = null, id = 0;
+    for (let i = 0; i < n; i++) {
+      if (!m[i] || lab[i]) continue;
+      id++; let sp = 0, cnt = 0; stack[sp++] = i; lab[i] = id;
+      while (sp) { const j = stack[--sp]; cnt++; const x = j % w, y = (j - x) / w;
+        if (x > 0 && m[j - 1] && !lab[j - 1]) { lab[j - 1] = id; stack[sp++] = j - 1; }
+        if (x < w - 1 && m[j + 1] && !lab[j + 1]) { lab[j + 1] = id; stack[sp++] = j + 1; }
+        if (y > 0 && m[j - w] && !lab[j - w]) { lab[j - w] = id; stack[sp++] = j - w; }
+        if (y < h - 1 && m[j + w] && !lab[j + w]) { lab[j + w] = id; stack[sp++] = j + w; } }
+      if (!best || cnt > best.cnt) best = { id, cnt };
+    }
+    const mask = new Uint8Array(n);
+    if (best) for (let i = 0; i < n; i++) if (lab[i] === best.id) mask[i] = 1;
+    const out = { mask, ppm: 0, conf: 0, wb: null };
+    if (!best || best.cnt < n * 0.04) return out;
+    out.dbg = { frac: +(best.cnt / n).toFixed(3) };
+    let mx = 0, my = 0; const xs = [], ys = [];
+    for (let i = 0; i < n; i++) if (mask[i]) { const x = i % w, y = (i - x) / w; xs.push(x); ys.push(y); mx += x; my += y; }
+    mx /= xs.length; my /= xs.length;
+    let sxx = 0, syy = 0, sxy = 0; for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ax = Math.cos(th), ay = Math.sin(th), px_ = -ay, py_ = ax;
+    let tmin = 1e9, tmax = -1e9, pmin = 1e9, pmax = -1e9;
+    for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my, t = dx * ax + dy * ay, p = dx * px_ + dy * py_; if (t < tmin) tmin = t; if (t > tmax) tmax = t; if (p < pmin) pmin = p; if (p > pmax) pmax = p; }
+    // white reference from the brighter half of the ruler pixels
+    const lums = []; for (let i = 0; i < n; i++) if (mask[i]) lums.push((a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2]) / 3);
+    const lcut = pct(lums, 0.4), cs = [[], [], []];
+    for (let i = 0; i < n; i++) if (mask[i] && (a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2]) / 3 >= lcut) for (let c = 0; c < 3; c++) cs[c].push(a[i * 4 + c]);
+    const med = cs.map(median);
+    if ((med[0] + med[1] + med[2]) / 3 > 170) out.wb = med.map((v) => +Math.max(0.6, Math.min(1.6, 240 / Math.max(1, v))).toFixed(4));
+    // tick spacing along the ruler, sampled at full resolution
+    out.dbg.elong = +((tmax - tmin) / Math.max(1, pmax - pmin)).toFixed(2);
+    if (out.dbg.elong < 3.5) { out.wb = null; return out; }
+    const k = sm.k, W = full.w, H = full.h, g = full.px, cx = mx / k, cy = my / k, T0 = tmin / k + 10, T1 = tmax / k - 10, pw = (pmax - pmin) / k;
+    if (T1 - T0 < 400) return out;
+    const samp = (x, y) => { const x0 = Math.floor(x), y0 = Math.floor(y); if (x0 < 0 || y0 < 0 || x0 >= W - 1 || y0 >= H - 1) return NaN; const fx = x - x0, fy = y - y0, i = (y0 * W + x0) * 4;
+      return g[i + 1] * (1 - fx) * (1 - fy) + g[i + 5] * fx * (1 - fy) + g[i + W * 4 + 1] * (1 - fx) * fy + g[i + W * 4 + 5] * fx * fy; };
+    const nT = Math.floor(T1 - T0); let bestEdge = null;
+    for (const [edge, dth] of [-1, 1].flatMap((e) => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((d) => [e, d * 0.012]))) {
+      const lo = edge < 0 ? pmin / k : pmax / k - 0.22 * pw, prof = new Float32Array(nT); let ok = true;
+      const cs = Math.cos(dth), sn = Math.sin(dth), bx = ax * cs - ay * sn, by = ax * sn + ay * cs, qx = -by, qy = bx;
+      for (let j = 0; j < nT; j++) {
+        const t = T0 + j; let s = 0, c = 0;
+        for (let q = 0; q < 8; q++) { const pp = lo + (q / 7) * 0.22 * pw, v = samp(cx + t * bx + pp * qx, cy + t * by + pp * qy); if (!isNaN(v)) { s += v; c++; } }
+        if (c < 4) { ok = false; break; } prof[j] = s / c;
+      }
+      if (!ok) continue;
+      const base = blur1(prof, 30), p = new Float32Array(nT); let mean = 0;
+      for (let j = 0; j < nT; j++) { p[j] = prof[j] - base[j]; mean += p[j]; } mean /= nT; for (let j = 0; j < nT; j++) p[j] -= mean;
+      const maxLag = Math.min(nT - 50, 400), ac = new Float32Array(maxLag + 2);
+      for (let l = 0; l <= maxLag + 1; l++) { let s = 0; for (let j = 0; j + l < nT; j++) s += p[j] * p[j + l]; ac[l] = s / (nT - l); }
+      for (let l = maxLag + 1; l >= 0; l--) ac[l] /= ac[0] || 1;
+      let first = 0; for (let l = 5; l <= 50 && l < maxLag; l++) if (ac[l] > ac[l - 1] && ac[l] >= ac[l + 1] && ac[l] > 0.2) { first = l; break; }
+      if (first && (!bestEdge || ac[first] > bestEdge.conf)) bestEdge = { ac, first, conf: ac[first], maxLag };
+    }
+    out.dbg.edges = bestEdge ? bestEdge.first : 0;
+    if (!bestEdge) return out;
+    const ac = bestEdge.ac, peak = (c) => { let l = Math.round(c); const r = Math.max(2, Math.round(c * 0.08)); let bl = -1, bv = -9; for (let q = l - r; q <= l + r; q++) if (q > 1 && q < bestEdge.maxLag && ac[q] > bv) { bv = ac[q]; bl = q; }
+      if (bl < 2 || bl >= bestEdge.maxLag || !(ac[bl] > ac[bl - 1] && ac[bl] >= ac[bl + 1])) return 0; const d = ac[bl - 1] - 2 * ac[bl] + ac[bl + 1]; return d < 0 ? bl + (0.5 * (ac[bl - 1] - ac[bl + 1])) / d : bl; };
+    let p0 = peak(bestEdge.first) || bestEdge.first, sm1 = 0, sm2 = 0;
+    for (let mlt = 1; mlt <= 8; mlt++) { const l = peak(p0 * mlt); if (l) { sm1 += mlt * l; sm2 += mlt * mlt; p0 = sm1 / sm2; } else if (mlt > 2) break; }
+    const ppm = sm1 && sm2 ? sm1 / sm2 : p0;
+    if (ppm >= 4 && ppm <= 45) { out.ppm = +ppm.toFixed(2); out.conf = +bestEdge.conf.toFixed(2); }
+    return out;
+  }
+  function blur1(a, r) { const n = a.length, o = new Float32Array(n), cs = new Float64Array(n + 1); for (let i = 0; i < n; i++) cs[i + 1] = cs[i] + a[i]; for (let i = 0; i < n; i++) { const lo = Math.max(0, i - r), hi = Math.min(n, i + r + 1); o[i] = (cs[hi] - cs[lo]) / (hi - lo); } return o; }
+  // Largest clean patch of the main surface: no ruler, chalk, shadow or background.
+  function findArea(sm, ruler) {
+    const w = sm.w, h = sm.h, n = w * h, a = sm.px, CELL = 12, cw = Math.floor(w / CELL), ch = Math.floor(h / CELL);
+    if (cw < 4 || ch < 4) return null;
+    const white = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const mn = Math.min(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]), mx = Math.max(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (mn > 140 && mx - mn < 50) white[i] = 1; }
+    const rex = dilate(ruler.mask, w, h, 6);
+    const cell = [], ok0 = new Uint8Array(cw * ch), bad0 = new Uint8Array(cw * ch);
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      let s = [0, 0, 0], wh = 0, rx = 0;
+      for (let y = cy * CELL; y < cy * CELL + CELL; y++) for (let x = cx * CELL; x < cx * CELL + CELL; x++) { const i = y * w + x; if (white[i]) wh++; if (rex[i]) rx++; s[0] += a[i * 4]; s[1] += a[i * 4 + 1]; s[2] += a[i * 4 + 2]; }
+      const c = cy * cw + cx; cell[c] = s.map((v) => v / (CELL * CELL)); bad0[c] = rx > 0 || wh > CELL * CELL * 0.3 ? 1 : 0;
+    }
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { let bad = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < cw && y < ch && bad0[y * cw + x]) bad = 1; } ok0[cy * cw + cx] = bad ? 0 : 1; }
+    const centre = []; for (let cy = Math.floor(ch * 0.2); cy < Math.ceil(ch * 0.8); cy++) for (let cx = Math.floor(cw * 0.2); cx < Math.ceil(cw * 0.8); cx++) if (ok0[cy * cw + cx]) centre.push(cell[cy * cw + cx]);
+    const pool = centre.length > 8 ? centre : cell.filter((_, c) => ok0[c]);
+    if (pool.length < 4) return null;
+    const ref = [0, 1, 2].map((c) => median(pool.map((v) => v[c])));
+    const refL = (ref[0] + ref[1] + ref[2]) / 3, tol = 0.38 * refL, rr = ref[0] / Math.max(1, ref[1]), rb = ref[2] / Math.max(1, ref[1]);
+    const ok = new Uint8Array(cw * ch);
+    for (let c = 0; c < cw * ch; c++) { const v = cell[c], l = (v[0] + v[1] + v[2]) / 3; ok[c] = ok0[c] && Math.abs(l - refL) < tol && Math.abs(v[0] / Math.max(1, v[1]) - rr) < 0.1 && Math.abs(v[2] / Math.max(1, v[1]) - rb) < 0.1 ? 1 : 0; }
+    // largest rectangle (aspect limited to 3:1) in the grid
+    const hist = new Int32Array(cw); let best = null;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) hist[x] = ok[y * cw + x] ? hist[x] + 1 : 0;
+      for (let x = 0; x < cw; x++) { let mnh = 1e9; for (let x2 = x; x2 < cw; x2++) { mnh = Math.min(mnh, hist[x2]); if (!mnh) break; const rw = x2 - x + 1; let ew = Math.min(rw, mnh * 3), eh = Math.min(mnh, rw * 3); const ar = ew * eh; if (!best || ar > best.ar) best = { ar, x: x + Math.floor((rw - ew) / 2), y: y - mnh + 1 + Math.floor((mnh - eh) / 2), w: ew, h: eh }; } }
+    }
+    if (G.SpeckleDbg) G.SpeckleDbg.area = { ref, tol, okCells: ok.reduce((a, b) => a + b, 0), cells: cw * ch, best };
+    if (!best || best.w < 5 || best.h < 5) best = { x: Math.floor(cw * 0.25), y: Math.floor(ch * 0.25), w: Math.max(5, Math.floor(cw * 0.5)), h: Math.max(5, Math.floor(ch * 0.5)), fallback: true };
+    const k = sm.k;
+    return { x: Math.round((best.x * CELL) / k), y: Math.round((best.y * CELL) / k), w: Math.round((best.w * CELL) / k), h: Math.round((best.h * CELL) / k), guess: !!best.fallback };
+  }
+  // px: full image RGBA. Returns { ppm, wb, crop, conf, found } where each part may be missing.
+  function autoDetect(px, w, h) {
+    const sm = downscale(px, w, h, 1000), full = { px, w, h };
+    const ruler = findRuler(sm, full), crop = findArea(sm, ruler);
+    return { ppm: ruler.ppm || 0, conf: ruler.conf, wb: ruler.wb, crop, ruler: !!ruler.wb || !!ruler.ppm, dbg: ruler.dbg };
+  }
+
   /* ---------- recipe helpers ---------- */
   function baseHex(test, pal) {
     const P = (pal && pal.bases) || BASES;
@@ -245,5 +369,5 @@
     }
   }
 
-  G.Speckle = { BASES, SPECKLES, baseG, METHODS, PRIOR_WEIGHT, DELTA, hex2rgb, rgb2hex, Lstar, analyse, classes, sampleRatios, fit, learnedBases, render, baseHex, speckHex };
+  G.Speckle = { autoDetect, BASES, SPECKLES, baseG, METHODS, PRIOR_WEIGHT, DELTA, hex2rgb, rgb2hex, Lstar, analyse, classes, sampleRatios, fit, learnedBases, render, baseHex, speckHex };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

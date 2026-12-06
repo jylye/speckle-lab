@@ -254,6 +254,7 @@ footer span:last-child{text-align:right}
 .faces figure{margin:0;cursor:pointer}
 .faces img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--panel)}
 .faces figcaption{font-size:17px;font-weight:600;margin-top:6px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.manual{margin:8px 0}.manual summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);padding:4px 0}
 .fsel{display:flex;gap:4px;margin-top:6px}
 .msel{border:1px solid var(--soft);background:#fff;padding:4px 6px;font-size:12px;min-width:0;flex:1;cursor:pointer}
 .grpm{flex:0 1 auto;margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
@@ -802,12 +803,16 @@ async function openSample(id, queue) {
   modal(`<div class="mgrid"><div>
       <div class="stage" id="stage"><img id="simg" alt=""><canvas id="sover"></canvas></div>
       ${ed ? `<div class="tools">
+        <button class="btn pink" id="autoCal">Auto calibrate</button>
+        <label style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="checkbox" id="mk"> Show detected flecks</label>
+      </div>
+      <details class="manual"><summary>Adjust manually</summary><div class="tools">
         <button class="btn" data-mode="scale">1 · Set scale</button>
         <button class="btn" data-mode="neutral">2 · Pick white or grey card</button>
         <button class="btn" data-mode="area">3 · Draw analysis area</button>
         <button class="btn dark" id="doAn">Analyse</button>
-        <label style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="checkbox" id="mk"> Show detected flecks</label>
-      </div><div class="help" id="hint">Set the scale by clicking two points on the ruler a known distance apart. Then pick something white (or a grey card) and drag a box over clean speckled surface, avoiding chalk and shadows.</div>` : ''}
+      </div></details>
+      <div class="help" id="hint">Auto calibrate finds the ruler for scale, the white of the ruler for colour, and a clean patch of surface to measure. Check the yellow box, then Save. Use Adjust manually to correct any step.</div>` : ''}
       <div id="anOut"></div>
     </div><div>
       <h2 style="margin:0 0 10px;font-size:20px;display:flex;gap:10px;align-items:center">${esc(FACES[s.face] || 'Photo')}${ed ? '<button class="helpbtn" id="smHelp" type="button" aria-label="Help" title="How to measure">?</button>' : ''}</h2>
@@ -875,7 +880,7 @@ async function openSample(id, queue) {
   $('#smT').onchange = () => { const t = byId('tests', $('#smT').value); if (t) $('#smSe').value = t.sessionId; };
   $('#smSe').onchange = () => { const t = byId('tests', $('#smT').value); if (t && t.sessionId !== $('#smSe').value) $('#smT').value = ''; };
   $('#mk').onchange = (e) => { st.showMask = e.target.checked; draw(); };
-  $('#doAn').onclick = () => {
+  const runAn = (quiet) => {
     if (!st.ppm) return hint('Set the scale first: click two points on the ruler.');
     if (!st.crop) return hint('Draw the analysis area first.');
     const MAX = 2.5e6; let c = st.crop;
@@ -886,8 +891,27 @@ async function openSample(id, queue) {
     for (let i = 0; i < m.mask.length; i++) { if (m.mask[i] === 1) { md.data[i * 4] = 229; md.data[i * 4 + 2] = 126; md.data[i * 4 + 3] = 230; } else if (m.mask[i] === 2) { md.data[i * 4] = 0; md.data[i * 4 + 1] = 230; md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = 230; } }
     st.mask = md; delete m.mask; st.measure = m;
     kv(); draw(); showResults(s, st, full, true);
-    hint('Analysed. Tick "Show detected flecks" to check detection, then Save. Pink = dark flecks, cyan = light flecks.');
+    if (!quiet) hint('Analysed. Tick "Show detected flecks" to check detection, then Save. Pink = dark flecks, cyan = light flecks.');
+    return true;
   };
+  $('#doAn').onclick = () => runAn();
+  const autoCal = () => {
+    const btn = $('#autoCal'); btn.disabled = true; btn.textContent = 'Working…';
+    setTimeout(() => {
+      try {
+        const d = S.autoDetect(fctx.getImageData(0, 0, W, H).data, W, H), bits = [];
+        if (d.ppm) { st.ppm = d.ppm; bits.push('scale ' + d.ppm.toFixed(1) + ' px/mm from the ruler' + (d.conf < 0.3 ? ' (low confidence, check it)' : '')); }
+        if (d.wb) { st.wb = d.wb; st.wbPt = null; bits.push('colour set from the white ruler'); }
+        if (d.crop) { st.crop = d.crop; bits.push('area ' + (st.ppm ? (d.crop.w / st.ppm).toFixed(0) + ' × ' + (d.crop.h / st.ppm).toFixed(0) + ' mm' : 'chosen') + (d.crop.guess ? ' (best guess, no clean patch found)' : '')); }
+        kv(); draw();
+        if (st.ppm && st.crop) { runAn(true); hint('Auto calibrated: ' + bits.join(', ') + '. Check the yellow box and tick "Show detected flecks". Drag a new area under Adjust manually if needed.'); }
+        else { $('.manual').open = true; hint((d.ppm ? '' : 'No ruler found, so the scale is not set. ') + (bits.length ? 'Found: ' + bits.join(', ') + '. ' : '') + 'Open 1 · Set scale and click two points on a ruler, then press Analyse.'); }
+      } catch (e) { hint('Auto calibrate failed: ' + e.message); }
+      btn.disabled = false; btn.textContent = 'Auto calibrate';
+    }, 30);
+  };
+  $('#autoCal').onclick = autoCal;
+  if (!s.measure && !s.ppm && !s.crop) autoCal();
   const commit = async () => {
     Object.assign(s, { testId: $('#smT').value, face: $('#smF').value, method: $('#smM').value, date: $('#smD').value, notes: $('#smN').value, exclude: $('#smX').checked, ppm: st.ppm, crop: st.crop, wb: st.wb, measure: st.measure });
     s.sessionId = $('#smSe').value; const tt = byId('tests', s.testId); if (tt) s.sessionId = tt.sessionId;
@@ -959,6 +983,7 @@ const GUIDE = [
   ['measure', 'Measuring a photo', `
     <p>Open any photo to see its details. Editors and admins can measure it in three steps, then analyse.</p>
     <ol>
+      <li><b>Auto calibrate</b>: finds the ruler for scale, uses its white for colour, picks a clean patch of surface and measures it. It runs on its own the first time you open a photo, and in bulk from Samples (select photos, then Auto calibrate). Photos with no ruler need the manual scale.</li>
       <li><b>Set scale</b>: tap two points on the ruler, then enter the distance between them in mm. This tells the app how big the flecks really are.</li>
       <li><b>Pick white or grey card</b>: tap the white ruler or a grey card. This corrects the colour so learned base colours are accurate. Optional, but recommended.</li>
       <li><b>Draw analysis area</b>: drag a box over clean speckled surface. Bigger is better, but keep the ruler, chalk and shadows out.</li>
@@ -1047,6 +1072,7 @@ const TOURS = {
     ['#tClose', 'Close', 'Back to the catalogue. Escape works too.'],
   ] },
   sample: { title: 'Measuring a photo', guide: 'measure', steps: [
+    ['#autoCal', 'Auto calibrate', 'Finds the ruler scale, the white reference and a clean area, then measures. Runs automatically on new photos.'],
     ['[data-mode="scale"]', '1 · Set scale', 'Tap two points on the ruler, then type the distance in mm.'],
     ['[data-mode="neutral"]', '2 · White reference', 'Tap white ruler or a grey card to correct colour.'],
     ['[data-mode="area"]', '3 · Analysis area', 'Drag a box over clean speckle. Keep chalk, ruler and shadows out.'],
@@ -1179,7 +1205,7 @@ function vSamples() {
   $('#view').innerHTML = `<div class="filters">${sel('session', sorted(D.sessions).map((x) => [x.id, x.name]))}${sel('face', Object.entries(FACES))}${sel('method', Object.entries(METH))}${sel('test', [['-', 'No test']].concat(sorted(D.tests.filter((t) => !SF.session || t.sessionId === SF.session), 'name').map((t) => [t.id, t.name])))}${sel('state', [['measured', 'Measured'], ['scaled', 'Scaled, not analysed'], ['none', 'No scale']])}
     <span style="color:var(--muted);font-size:12.5px">${list.length} photos</span>${canEdit() ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="btn${PICK ? ' dark' : ''}" id="selMode">${PICK ? 'Done' : 'Select'}</button><button class="btn pink" id="addAny">Add photos</button></span>` : ''}</div>
     ${PICK ? `<div class="selbar"><b id="selN">${PICK.size} selected</b><button class="link" id="selAll">Select all ${list.length}</button><button class="link" id="selNone">Clear</button>
-      <span class="selacts"><button class="btn" data-bulk="session">Assign session</button><button class="btn" data-bulk="test">Assign test</button><button class="btn" data-bulk="face">Set face</button><button class="btn" data-bulk="method">Set method</button><button class="btn ghost" data-bulk="delete">Delete</button></span></div>` : ''}
+      <span class="selacts"><button class="btn" data-bulk="session">Assign session</button><button class="btn" data-bulk="test">Assign test</button><button class="btn" data-bulk="face">Set face</button><button class="btn" data-bulk="method">Set method</button><button class="btn pink" data-bulk="auto">Auto calibrate</button><button class="btn ghost" data-bulk="delete">Delete</button></span></div>` : ''}
     <div class="grid${PICK ? ' picking' : ''}">${list.map((x) => sampleCard(x, PICK && PICK.has(x.id))).join('') || '<div class="empty">No photos match.</div>'}</div>`;
   $$('[data-f]').forEach((s) => (s.onchange = () => { SF[s.dataset.f] = s.value; if (s.dataset.f === 'session') SF.test = ''; vSamples(); }));
   $$('[data-sample]').forEach((el) => (el.onclick = () => {
@@ -1194,9 +1220,33 @@ function vSamples() {
   $('#selNone').onclick = () => { PICK.clear(); vSamples(); };
   $$('[data-bulk]').forEach((b) => (b.onclick = () => bulk(b.dataset.bulk)));
 }
+async function autoCalSample(s) {
+  const img = new Image(); img.src = blobUrl(s.asset);
+  await new Promise((r) => { img.onload = r; img.onerror = r; });
+  const W = img.naturalWidth, H = img.naturalHeight; if (!W) return 'failed';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  const d = S.autoDetect(cx.getImageData(0, 0, W, H).data, W, H);
+  if (!d.ppm || !d.crop) return 'noscale';
+  let c = d.crop; const MAX = 2.5e6;
+  if (c.w * c.h > MAX) { const k = Math.sqrt(MAX / (c.w * c.h)); c = { x: Math.round(c.x + (c.w * (1 - k)) / 2), y: Math.round(c.y + (c.h * (1 - k)) / 2), w: Math.round(c.w * k), h: Math.round(c.h * k) }; }
+  const m = S.analyse(cx.getImageData(c.x, c.y, c.w, c.h).data, c.w, c.h, d.ppm, { wb: d.wb || undefined });
+  delete m.mask;
+  Object.assign(s, { ppm: d.ppm, wb: d.wb, crop: c, measure: m });
+  return 'ok';
+}
 function bulk(kind) {
   const ids = Array.from(PICK || []);
   if (!ids.length) return toast('Select some photos first.');
+  if (kind === 'auto') {
+    const items0 = ids.map((id) => byId('samples', id)).filter(Boolean);
+    return confirmBox(`Auto calibrate ${items0.length} photo${items0.length > 1 ? 's' : ''}? Photos with a ruler get a scale, colour reference and measurement. Photos without a ruler are left alone. Existing measurements on these photos are replaced.`, async () => {
+      busy = true; let ok = 0, skip = 0;
+      try { for (let i = 0; i < items0.length; i++) { toast('Calibrating ' + (i + 1) + ' of ' + items0.length + '…'); const r = await autoCalSample(items0[i]); if (r === 'ok') { await save('samples', items0[i]); ok++; } else skip++; } toast(ok + ' calibrated' + (skip ? ', ' + skip + ' skipped (no ruler found)' : '')); }
+      catch (e) { toast(e.message); }
+      busy = false; PICK.clear(); vSamples();
+    });
+  }
   const items = ids.map((id) => byId('samples', id)).filter(Boolean);
   const apply = async (fn, msg) => {
     busy = true; let n = 0;
