@@ -490,6 +490,13 @@ function recipeRows(t) {
     (t.speckles || []).map((s) => `<div><b>Speckle:</b> <span>${swatch(S.speckHex(s, P))}${esc(s.name)} ${esc(s.g)}g</span></div>`).join('');
 }
 const kg = (t) => +(+t.baseKg || 1).toFixed(3);
+// Change the base weight and scale every speckle by the same factor, so the speckle ratio (load) stays the same.
+function scaleKg(t, to) {
+  const nk = Math.max(0.1, +to || 1), f = nk / kg(t);
+  if (Math.abs(f - 1) < 1e-9) return;
+  (t.speckles || []).forEach((x) => { x.g = +((+x.g || 0) * f).toFixed(2); });
+  t.baseKg = nk;
+}
 function loadPct(t) { return (((t.speckles || []).reduce((a, s) => a + (+s.g || 0), 0) / (kg(t) * 1000)) * 100).toFixed(1); }
 const LOCKED = ['selected', 'trialled', 'rejected', 'reference'];
 const locked = (t) => LOCKED.includes(t.status);
@@ -689,7 +696,7 @@ function vTest(id) {
   $$('[data-vote]').forEach((b) => (b.onclick = () => { const v = +b.dataset.vote; t.votes = Object.assign({}, t.votes); if (t.votes[D.me.id] === v) delete t.votes[D.me.id]; else t.votes[D.me.id] = v; save('tests', t).then(() => vTest(t.id)).catch((e) => toast(e.message)); }));
   $('#tNotes').onchange = () => { t.notes = $('#tNotes').value; save('tests', t).then(() => toast('Saved')); };
   $('#addPhoto').onclick = () => addPhotos(t.id);
-  $('#dupTest').onclick = () => { const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned'; newTest(t.sessionId, c); };
+  $('#dupTest').onclick = () => { const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned'; askNumber('Base weight for the new test (kg). Speckle grams scale to keep the same ratio.', kg(t), (v) => { scaleKg(c, v); newTest(t.sessionId, c); }); };
   $('#delTest').onclick = () => confirmBox('Delete ' + t.name + '? Its photos stay in the catalogue as unassigned.', async () => {
     for (const s of samplesOf(t.id)) { s.testId = ''; s.sessionId = t.sessionId; await save('samples', s); }
     await remove('tests', t.id); location.hash = '#/';
@@ -728,7 +735,7 @@ function renderRecipe(t, ed) {
   $('#rStat').onchange = (e) => { t.status = e.target.value; commit(true); };
   $('#rMch').onchange = (e) => { t.machine = e.target.value; commit(); };
   $('#rBaseA').onchange = (e) => { t.baseA = e.target.value; commit(true); };
-  $('#rKg').onchange = (e) => { t.baseKg = Math.max(0.1, +e.target.value || 1); commit(true); };
+  $('#rKg').onchange = (e) => { scaleKg(t, e.target.value); commit(true); };
   $('#rBaseB').onchange = (e) => { t.baseB = e.target.value; commit(true); };
   if ($('#rBlend')) $('#rBlend').onchange = (e) => { t.blend = Math.max(5, Math.min(95, +e.target.value || 50)); commit(true); };
   $$('.sprow').forEach((row) => {
@@ -1063,7 +1070,7 @@ const TOURS = {
     ['#rMch', 'Machine', 'Which rotomoulder ran this test: the R+D machine or the Ottoman.'],
     ['#rStat', 'Status', 'Trialled, Selected, Rejected and Reference lock the recipe.'],
     ['#recipe .help', 'Recipe locked', 'This test has been moulded. Duplicate it to try a variant.'],
-    ['#rKg', 'Base weight', 'How much base powder the speckle grams are measured against.'],
+    ['#rKg', 'Base weight', 'How much base powder the speckle grams are measured against. Changing it scales the speckle grams so the ratio stays the same.'],
     ['.sprow', 'Speckle', 'Colour, speckle type and grams. Load updates below.'],
     ['#addPhoto', 'Add photos', 'Log photos of this test. Measure them to teach the simulator.'],
     ['.faces figure', 'Logged photos', 'Grouped by moulding method and face. Tap to open and measure.'],
@@ -1320,7 +1327,7 @@ function vSim(tid) {
   const re = () => vSim();
   $('#siT').onchange = (e) => { SIM.t = JSON.parse(JSON.stringify(byId('tests', e.target.value))); re(); };
   $('#siA').onchange = (e) => { t.baseA = e.target.value; re(); };
-  $('#siKg').onchange = (e) => { t.baseKg = Math.max(0.1, +e.target.value || 1); re(); };
+  $('#siKg').onchange = (e) => { scaleKg(t, e.target.value); re(); };
   $('#siB').onchange = (e) => { t.baseB = e.target.value; re(); };
   if ($('#siBl')) $('#siBl').onchange = (e) => { t.blend = +e.target.value || 50; re(); };
   $$('.sprow').forEach((row) => { const s = t.speckles[+row.dataset.i]; const [col, sel, g, x] = row.children;
