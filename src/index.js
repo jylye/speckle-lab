@@ -126,7 +126,7 @@ async function notifyNewTest(env, c, origin, id, t) {
   const text = `${who} created a new test, ${t.name || 'New test'}, in ${sess}.\n\nOpen it: ${link}\n\nTurn these emails off in Speckle Lab under Settings.`;
   const subject = `New test: ${t.name || 'New test'} (${sess})`;
   // Cloudflare Email Service (send_email binding + MAIL_FROM on an onboarded domain): one email per person.
-  if (env.EMAIL && env.MAIL_FROM) {
+  if (env.EMAIL && env.MAIL_FROM && !env.RESEND_API_KEY && !env.MAIL_RELAY_URL) {
     const mm = String(env.MAIL_FROM).match(/^\s*(.*?)\s*<([^>]+)>\s*$/), from = mm ? { email: mm[2], name: mm[1].replace(/^"|"$/g, '') || 'Speckle Lab' } : { email: String(env.MAIL_FROM).trim(), name: 'Speckle Lab' };
     for (const addr of to) { try { await env.EMAIL.send({ from, to: addr, subject, html, text }); } catch (e) { console.error('email failed', addr, e && e.code, e && e.message); } }
     return;
