@@ -1422,6 +1422,30 @@ async function vTeam() {
 }
 
 /* ---------- settings ---------- */
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const u8 = (b) => { const p = '='.repeat((4 - (b.length % 4)) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+async function setupPush() {
+  const box = $('#pushOn'), note = $('#pushS'); if (!box) return;
+  if (!PUSH_OK) { note.textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone, add Speckle Lab to your Home Screen first (Share, Add to Home Screen), then open it from there.' : 'This browser does not support desktop alerts.'; return; }
+  const reg = await navigator.serviceWorker.register('/sw.js').catch(() => null); if (!reg) { note.textContent = 'Could not start alerts in this browser.'; return; }
+  const cur = await reg.pushManager.getSubscription();
+  box.checked = !!cur && Notification.permission === 'granted'; box.disabled = false;
+  if (Notification.permission === 'denied') { note.textContent = 'Notifications are blocked for this site. Allow them in your browser site settings.'; box.disabled = true; }
+  box.onchange = async () => {
+    try {
+      if (box.checked) {
+        if ((await Notification.requestPermission()) !== 'granted') { box.checked = false; note.textContent = 'Permission was not given.'; return; }
+        const { key } = await api('/push/key');
+        const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }));
+        await api('/push/sub', { method: 'POST', json: { endpoint: sub.endpoint } }); toast('Desktop alerts on for this device'); note.textContent = '';
+      } else {
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) { await api('/push/sub', { method: 'DELETE', json: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+        toast('Desktop alerts off for this device');
+      }
+    } catch (e) { box.checked = !box.checked; note.textContent = e.message || 'Could not change alerts.'; }
+  };
+}
 function vSettings() {
   title('TSA · Noise X Plastic Panel Prototyping', 'Settings');
   const P = JSON.parse(JSON.stringify(pal())), ad = D.me.admin;
@@ -1431,6 +1455,7 @@ function vSettings() {
     <div class="recipe"><div class="h3" style="margin-top:0">Speckle colours</div>${list('speckles')}${ad ? '<div class="row"><b></b><span><button class="link" data-padd="speckles">+ Add speckle colour</button></span></div>' : ''}</div>
     <div><div class="h3" style="margin-top:0">Your account</div>
       <div class="row"><b>Email alerts</b><span><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="ntf" disabled> Email me when someone creates a test</label><small id="ntfS" style="color:var(--muted)"></small></span></div>
+      <div class="row"><b>Desktop alerts</b><span><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="pushOn" disabled> Pop up on this device when someone creates a test</label><small id="pushS" style="color:var(--muted)"></small></span></div>
       <label class="fld"><span>Current password</span><input id="pw0" type="password" autocomplete="current-password"></label>
       <label class="fld"><span>New password</span><input id="pw1" type="password" autocomplete="new-password" minlength="8"></label>
       <div class="err" id="pwE"></div><button class="btn dark" id="pwGo">Change password</button>
@@ -1443,6 +1468,7 @@ function vSettings() {
   $$('[data-prm]').forEach((b) => (b.onclick = () => { const used = D.tests.some((t) => t.baseA === b.dataset.pn || t.baseB === b.dataset.pn || (t.speckles || []).some((s) => s.name === b.dataset.pn)); if (used) return toast('That colour is used by a test.'); delete P[b.dataset.prm][b.dataset.pn]; persist(); }));
   $$('[data-padd]').forEach((b) => (b.onclick = () => mini(`<label class="fld"><span>Name</span><input id="pnN"></label><label class="fld"><span>Colour</span><input id="pnC" type="color" value="#999999" style="height:40px"></label>`, () => {}) || (() => { $('#mini [data-ok]').onclick = () => { const n = $('#pnN').value.trim(), c = $('#pnC').value; $('#mini').remove(); if (n) { P[b.dataset.padd][n] = c; persist(); } }; })()));
   api('/notify').then((r) => { const b = $('#ntf'); if (!b) return; b.checked = r.on; b.disabled = false; $('#ntfS').textContent = r.configured ? '' : 'Email sending is not set up yet. An admin needs to add the email key in Cloudflare.'; b.onchange = () => api('/notify', { method: 'POST', json: { on: b.checked } }).then(() => toast(b.checked ? 'Email alerts on' : 'Email alerts off')).catch((e) => toast(e.message)); }).catch(() => {});
+  setupPush();
   $('#pwGo').onclick = async () => { try { await api('/password', { method: 'POST', json: { current: $('#pw0').value, next: $('#pw1').value } }); toast('Password changed'); $('#pw0').value = $('#pw1').value = ''; $('#pwE').textContent = ''; } catch (e) { $('#pwE').textContent = e.message; } };
   if ($('#prjGo')) $('#prjGo').onclick = async () => { D.settings.project = $('#prj').value.trim(); await save('settings', Object.assign({ id: 'main' }, D.settings)); $('#fProject').textContent = D.settings.project; toast('Saved'); };
   if ($('#bk')) $('#bk').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ exported: new Date().toISOString(), settings: D.settings, sessions: D.sessions, tests: D.tests, samples: D.samples }, null, 1)); toast('Backup copied'); } catch (e) { toast('Copy blocked by the browser'); } };

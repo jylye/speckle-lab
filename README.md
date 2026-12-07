@@ -31,3 +31,5 @@ echo INVITE_CODE=testcode > .dev.vars
 npx wrangler dev --port 8799
 node test/worker.test.mjs   # on a fresh local database
 ```
+
+Desktop alerts need no setup: in Settings each person turns on Desktop alerts on their own device. They use browser push (keys are generated and kept in the database on first use). On iPhone, add the site to the Home Screen first. `npm run test:notify` covers them.

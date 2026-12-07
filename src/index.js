@@ -23,6 +23,8 @@ function ensure(env) {
       env.DB.prepare('CREATE TABLE IF NOT EXISTS asset_chunks(id TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(id,n))'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
       env.DB.prepare('CREATE TABLE IF NOT EXISTS notify_off(uid TEXT PRIMARY KEY)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, last INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)'),
+      env.DB.prepare('CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, by TEXT, title TEXT NOT NULL, body TEXT NOT NULL, url TEXT NOT NULL, created INTEGER NOT NULL)'),
       env.DB.prepare("CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'editor', created INTEGER NOT NULL, exp INTEGER, max INTEGER NOT NULL DEFAULT 1, used INTEGER NOT NULL DEFAULT 0, by TEXT)"),
     ]).catch((e) => { ready = null; throw e; });
   }
@@ -113,6 +115,36 @@ function canWrite(c, coll, id) {
 /* ---------- routes ---------- */
 const escH = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Emails every team member (except the creator) who has not switched notifications off. Needs RESEND_API_KEY.
+/* ---------- browser push (no payload, so no encryption: the service worker asks /api/push/pending what happened) ---------- */
+const b64u = (u) => b64(u instanceof Uint8Array ? u : new Uint8Array(u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function vapid(env) {
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k='vapid'").first();
+  if (row) return JSON.parse(row.v);
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey), pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const v = { priv, pub: b64u(pub) };
+  await env.DB.prepare("INSERT OR IGNORE INTO meta(k,v) VALUES('vapid',?)").bind(JSON.stringify(v)).run();
+  return JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='vapid'").first()).v);
+}
+async function vapidHeader(env, endpoint) {
+  const v = await vapid(env), key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))), claims = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:noreply@speckle-lab.invalid' })));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + claims)));
+  return 'vapid t=' + head + '.' + claims + '.' + b64u(sig) + ', k=' + v.pub;
+}
+async function pushNewTest(env, c, origin, id, t) {
+  const se = await env.DB.prepare('SELECT data FROM docs WHERE path=?').bind('sessions/' + t.sessionId).first();
+  const sess = se ? JSON.parse(se.data).name : 'Speckle Lab';
+  await env.DB.prepare('INSERT INTO events(by,title,body,url,created) VALUES(?,?,?,?,?)').bind(c.u.id, 'New test: ' + (t.name || 'New test'), (c.u.name || 'A team member') + ' created it in ' + sess, '/#/test/' + id, Date.now()).run();
+  const subs = (await env.DB.prepare('SELECT endpoint FROM push_subs WHERE uid!=?').bind(c.u.id).all()).results || [];
+  await Promise.all(subs.map(async (sb) => {
+    try {
+      const r = await fetch(sb.endpoint, { method: 'POST', headers: { authorization: await vapidHeader(env, sb.endpoint), ttl: '3600', urgency: 'normal', 'content-length': '0' } });
+      if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(sb.endpoint).run();
+      else if (!r.ok) console.error('push failed', r.status);
+    } catch (e) { console.error('push error', e && e.message); }
+  }));
+}
 const mailReady = (env) => !!((env.EMAIL && env.MAIL_FROM) || env.RESEND_API_KEY || env.MAIL_RELAY_URL);
 async function notifyNewTest(env, c, origin, id, t) {
   if (!mailReady(env)) return;
@@ -201,6 +233,27 @@ async function api(env, req, url, xc) {
   if (!c) return fail(401, 'Sign in to continue.', 'auth');
   if (!c.member) return fail(403, 'Your access has been removed. Ask an admin for a new invite.', 'noaccess');
 
+  if (p === '/push/key' && m === 'GET') return json({ key: (await vapid(env)).pub });
+  if (p === '/push/sub') {
+    const b = await body();
+    if (typeof b.endpoint !== 'string' || !(/^https:\/\//.test(b.endpoint) || (env.PUSH_TEST && /^http:\/\/127\.0\.0\.1[:/]/.test(b.endpoint))) || b.endpoint.length > 1000) return fail(400, 'Bad subscription.');
+    if (m === 'POST') {
+      const last = (await env.DB.prepare('SELECT COALESCE(MAX(id),0) m FROM events').first()).m;
+      await env.DB.prepare('INSERT INTO push_subs(endpoint,uid,last,created) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET uid=excluded.uid').bind(b.endpoint, c.u.id, last, Date.now()).run();
+      return json({ ok: true });
+    }
+    if (m === 'DELETE') { await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=? AND uid=?').bind(b.endpoint, c.u.id).run(); return json({ ok: true }); }
+  }
+  if (p === '/push/pending' && m === 'POST') {
+    const b = await body();
+    const sb = await env.DB.prepare('SELECT last FROM push_subs WHERE endpoint=? AND uid=?').bind(String(b.endpoint || ''), c.u.id).first();
+    if (!sb) return json({ events: [] });
+    const ev = ((await env.DB.prepare('SELECT id,title,body,url FROM events WHERE id>? AND by!=? ORDER BY id LIMIT 5').bind(sb.last, c.u.id).all()).results) || [];
+    const top = (await env.DB.prepare('SELECT COALESCE(MAX(id),0) m FROM events').first()).m;
+    await env.DB.prepare('UPDATE push_subs SET last=? WHERE endpoint=?').bind(top, String(b.endpoint)).run();
+    await env.DB.prepare('DELETE FROM events WHERE created<?').bind(Date.now() - 7 * 864e5).run();
+    return json({ events: ev });
+  }
   if (p === '/notify') {
     if (m === 'GET') return json({ on: !(await env.DB.prepare('SELECT 1 FROM notify_off WHERE uid=?').bind(c.u.id).first()), configured: mailReady(env) });
     if (m === 'POST') {
@@ -313,7 +366,7 @@ async function api(env, req, url, xc) {
       const isNew = coll === 'tests' && !(await env.DB.prepare('SELECT 1 FROM docs WHERE path=?').bind(path).first());
       await env.DB.prepare('INSERT INTO docs(path,coll,id,data,version,updated,by) VALUES(?,?,?,?,1,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,version=version+1,updated=excluded.updated,by=excluded.by')
         .bind(path, coll, id, txt, Date.now(), c.u.id).run();
-      if (isNew && xc) xc.waitUntil(notifyNewTest(env, c, url.origin, id, d).catch((e) => console.error('notify', e && e.message)));
+      if (isNew && xc) { xc.waitUntil(notifyNewTest(env, c, url.origin, id, d).catch((e) => console.error('notify', e && e.message))); xc.waitUntil(pushNewTest(env, c, url.origin, id, d).catch((e) => console.error('push', e && e.message))); }
       return json({ ok: true });
     }
   }
