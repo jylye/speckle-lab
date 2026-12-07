@@ -9,5 +9,6 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/_blob/*", "/seed/*"]
   },
-  "d1_databases": [{ "binding": "DB" }]
+  "d1_databases": [{ "binding": "DB" }],
+  "send_email": [{ "name": "EMAIL" }]
 }

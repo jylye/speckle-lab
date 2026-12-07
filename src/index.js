@@ -113,8 +113,9 @@ function canWrite(c, coll, id) {
 /* ---------- routes ---------- */
 const escH = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Emails every team member (except the creator) who has not switched notifications off. Needs RESEND_API_KEY.
+const mailReady = (env) => !!((env.EMAIL && env.MAIL_FROM) || env.RESEND_API_KEY || env.MAIL_RELAY_URL);
 async function notifyNewTest(env, c, origin, id, t) {
-  if (!env.RESEND_API_KEY && !env.MAIL_RELAY_URL) return;
+  if (!mailReady(env)) return;
   const se = await env.DB.prepare("SELECT data FROM docs WHERE path=?").bind('sessions/' + t.sessionId).first();
   const sess = se ? JSON.parse(se.data).name : 'Noise X Plastic Panel Prototyping';
   const rs = await env.DB.prepare("SELECT u.email,u.name FROM users u JOIN docs d ON d.path='team/'||u.id WHERE u.id!=? AND u.id NOT IN (SELECT uid FROM notify_off) UNION SELECT u.email,u.name FROM users u WHERE u.id=(SELECT v FROM meta WHERE k='owner') AND u.id!=? AND u.id NOT IN (SELECT uid FROM notify_off)").bind(c.u.id, c.u.id).all();
@@ -124,6 +125,12 @@ async function notifyNewTest(env, c, origin, id, t) {
   const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;color:#111"><p style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#888;margin:0">Speckle Lab · ${escH(sess)}</p><h2 style="margin:6px 0 10px">${escH(t.name || 'New test')}</h2><p style="margin:0 0 12px">${escH(who)} created a new test.</p><p style="margin:0 0 4px"><b>Base:</b> ${escH(t.baseA || '')}${t.baseB ? ' + ' + escH(t.baseB) : ''} ${escH(t.baseKg || '')}kg</p>${sp ? `<p style="margin:0 0 4px"><b>Speckle:</b> ${sp}</p>` : ''}<p style="margin:16px 0"><a href="${escH(link)}" style="background:#e0177a;color:#fff;padding:9px 16px;text-decoration:none;font-weight:600">Open the test</a></p><p style="font-size:12px;color:#888">Turn these emails off in Speckle Lab under Settings.</p></div>`;
   const text = `${who} created a new test, ${t.name || 'New test'}, in ${sess}.\n\nOpen it: ${link}\n\nTurn these emails off in Speckle Lab under Settings.`;
   const subject = `New test: ${t.name || 'New test'} (${sess})`;
+  // Cloudflare Email Service (send_email binding + MAIL_FROM on an onboarded domain): one email per person.
+  if (env.EMAIL && env.MAIL_FROM) {
+    const mm = String(env.MAIL_FROM).match(/^\s*(.*?)\s*<([^>]+)>\s*$/), from = mm ? { email: mm[2], name: mm[1].replace(/^"|"$/g, '') || 'Speckle Lab' } : { email: String(env.MAIL_FROM).trim(), name: 'Speckle Lab' };
+    for (const addr of to) { try { await env.EMAIL.send({ from, to: addr, subject, html, text }); } catch (e) { console.error('email failed', addr, e && e.code, e && e.message); } }
+    return;
+  }
   // Option A: a Google Apps Script web app that sends from your own Google account (no signup). Option B: Resend.
   const r = env.MAIL_RELAY_URL
     ? await fetch(env.MAIL_RELAY_URL, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ key: env.MAIL_RELAY_KEY || '', to, subject, html, text }) })
@@ -195,7 +202,7 @@ async function api(env, req, url, xc) {
   if (!c.member) return fail(403, 'Your access has been removed. Ask an admin for a new invite.', 'noaccess');
 
   if (p === '/notify') {
-    if (m === 'GET') return json({ on: !(await env.DB.prepare('SELECT 1 FROM notify_off WHERE uid=?').bind(c.u.id).first()), configured: !!(env.RESEND_API_KEY || env.MAIL_RELAY_URL) });
+    if (m === 'GET') return json({ on: !(await env.DB.prepare('SELECT 1 FROM notify_off WHERE uid=?').bind(c.u.id).first()), configured: mailReady(env) });
     if (m === 'POST') {
       const b = await body();
       await (b.on ? env.DB.prepare('DELETE FROM notify_off WHERE uid=?') : env.DB.prepare('INSERT OR IGNORE INTO notify_off(uid) VALUES(?)')).bind(c.u.id).run();
