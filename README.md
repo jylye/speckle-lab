@@ -15,7 +15,8 @@ One Cloudflare Worker (`src/index.js`) serving `public/` and a D1 database. Phot
 
 1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `jylye/speckle-lab`. Leave build command empty, deploy command `npx wrangler deploy`. The D1 database is created on first deploy.
 2. Worker → Settings → Variables and secrets → add secret `INVITE_CODE` (any phrase). Redeploy.
-3. Optional, for new test emails: create a free account at resend.com, add and verify your sending domain, make an API key, then add secrets `RESEND_API_KEY` (the key) and `MAIL_FROM` (for example `Speckle Lab <lab@yourdomain.com>`). Without a verified domain Resend only delivers to your own address. Each person can turn the emails off under Settings. `npm run test:notify` checks it against a fake mail server.
+3. Optional, for new test emails, no signup needed: paste `tools/mail-relay.gs` into a new Google Apps Script project, add a script property `KEY` (any long phrase), deploy it as a web app (execute as you, access anyone), then add Cloudflare secrets `MAIL_RELAY_URL` (the web app URL) and `MAIL_RELAY_KEY` (the same phrase). Emails come from your Google account (about 100 recipients a day on a free account).
+   Or, with Resend instead: create a free account at resend.com, add and verify your sending domain, make an API key, then add secrets `RESEND_API_KEY` (the key) and `MAIL_FROM` (for example `Speckle Lab <lab@yourdomain.com>`). Without a verified domain Resend only delivers to your own address. Each person can turn the emails off under Settings. `npm run test:notify` checks it against a fake mail server.
 3. Open the site, choose create account, use that phrase. The first account is the admin. Invite others from Team.
 
 Every push to `main` redeploys.

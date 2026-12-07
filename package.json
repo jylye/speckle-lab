@@ -6,7 +6,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "test": "node test/worker.test.mjs",
-    "test:notify": "node test/notify.test.mjs"
+    "test:notify": "node test/notify.test.mjs && node test/notify.test.mjs relay"
   },
   "devDependencies": {
     "wrangler": "^4.50.0"
