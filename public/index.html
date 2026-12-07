@@ -642,10 +642,20 @@ function editSession(id) {
     await remove('sessions', se.id); closeModal(); route(true);
   };
 }
+// Next free test number: one more than the highest T number in use anywhere, so a name is never reused.
+const nextTestNo = () => D.tests.reduce((m, t) => { const x = /^\s*T\s*-?\s*0*(\d+)\b/i.exec(t.name || ''); return x ? Math.max(m, +x[1]) : m; }, 0) + 1;
 async function newTest(sessionId, from) {
-  const n = D.tests.filter((t) => t.sessionId === sessionId).length + 1;
-  const t = Object.assign({ name: 'Test ' + n, baseA: 'Nile Clay', baseKg: 1, baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '', machine: (sorted(D.tests.filter((x) => x.sessionId === sessionId)).pop() || {}).machine || '', panel: (sorted(D.tests.filter((x) => x.sessionId === sessionId)).pop() || {}).panel || '' }, from || {}, { id: 't' + rid(), sessionId, order: n });
-  await save('tests', t);
+  let no = nextTestNo();
+  const t = Object.assign({ name: 'T' + no, baseA: 'Nile Clay', baseKg: 1, baseB: '', blend: 50, speckles: [{ name: 'Black', g: 15, size: 1.2 }], status: 'planned', notes: '', machine: (sorted(D.tests.filter((x) => x.sessionId === sessionId)).pop() || {}).machine || '', panel: (sorted(D.tests.filter((x) => x.sessionId === sessionId)).pop() || {}).panel || '' }, from || {}, { id: 't' + rid(), sessionId, order: D.tests.filter((x) => x.sessionId === sessionId).length + 1 });
+  if (from && from.name) { const rest = String(from.name).replace(/^\s*[A-Za-z]{1,3}\s*-?\s*\d+\s*-?\s*/, '').replace(/ copy$/, ''); t.name = 'T' + no + (rest ? ' - ' + rest : ''); }
+  for (let tries = 0; ; tries++) {
+    try { await save('tests', t); break; }
+    catch (e) {
+      D.tests = D.tests.filter((x) => x.id !== t.id);
+      if (e.code !== 'name_taken' || tries > 8) { toast(e.message); return; }
+      no++; t.name = t.name.replace(/^T\d+/, 'T' + no); // someone else just took that number: use the next one
+    }
+  }
   location.hash = '#/test/' + t.id;
 }
 
@@ -736,7 +746,12 @@ function renderRecipe(t, ed) {
     ${lk ? '' : '<div class="row"><b></b><span><button class="link" id="rAdd">+ Add speckle</button></span></div>'}
     <div class="row"><b>Speckle load</b><span>${loadPct(t)}% of base weight</span></div>`;
   const commit = (rerender) => save('tests', t).then(() => { if (rerender) vTest(t.id); else toast('Saved'); }).catch((e) => toast(e.message));
-  $('#rName').onchange = (e) => { t.name = e.target.value.trim() || t.name; $('#tName').textContent = t.name; commit(); };
+  $('#rName').onchange = async (e) => {
+    const old = t.name, nm = e.target.value.trim() || old; if (nm === old) return;
+    t.name = nm;
+    try { await save('tests', t); $('#tName').textContent = nm; toast('Saved'); }
+    catch (er) { t.name = old; e.target.value = old; const x = byId('tests', t.id); if (x) x.name = old; toast(er.message); }
+  };
   $('#rSess').onchange = (e) => { t.sessionId = e.target.value; commit(true); };
   $('#rStat').onchange = (e) => { t.status = e.target.value; commit(true); };
   $('#rMch').onchange = (e) => { t.machine = e.target.value; commit(); };

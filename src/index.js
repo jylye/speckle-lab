@@ -145,6 +145,7 @@ async function pushNewTest(env, c, origin, id, t) {
     } catch (e) { console.error('push error', e && e.message); }
   }));
 }
+const testKey = (n) => { const full = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim(), m = full.match(/^([a-z]{1,3})\s*-?\s*0*(\d+)\b/); return { full, code: m ? m[1] + m[2] : '' }; };
 const mailReady = (env) => !!((env.EMAIL && env.MAIL_FROM) || env.RESEND_API_KEY || env.MAIL_RELAY_URL);
 async function notifyNewTest(env, c, origin, id, t) {
   if (!mailReady(env)) return;
@@ -363,7 +364,14 @@ async function api(env, req, url, xc) {
       delete d.id; delete d._updated; delete d._by;
       const txt = JSON.stringify(d);
       if (txt.length > 400000) return fail(413, 'Too large.');
-      const isNew = coll === 'tests' && !(await env.DB.prepare('SELECT 1 FROM docs WHERE path=?').bind(path).first());
+      const prev = coll === 'tests' ? await env.DB.prepare('SELECT data FROM docs WHERE path=?').bind(path).first() : null;
+      const isNew = coll === 'tests' && !prev;
+      // Test names are allocated once: no two tests may share a name or a code like T11 (checked for new tests and renames).
+      if (coll === 'tests' && typeof d.name === 'string' && (isNew || JSON.parse(prev.data).name !== d.name)) {
+        const mine = testKey(d.name);
+        const all = (await env.DB.prepare("SELECT id,data FROM docs WHERE coll='tests'").all()).results || [];
+        for (const r of all) { if (r.id === id) continue; const nm = JSON.parse(r.data).name, k = testKey(nm); if (k.full === mine.full || (mine.code && k.code === mine.code)) return fail(409, `The name "${d.name}" clashes with "${nm}". Each test needs its own name and number.`, 'name_taken'); }
+      }
       await env.DB.prepare('INSERT INTO docs(path,coll,id,data,version,updated,by) VALUES(?,?,?,?,1,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,version=version+1,updated=excluded.updated,by=excluded.by')
         .bind(path, coll, id, txt, Date.now(), c.u.id).run();
       if (isNew && xc) { xc.waitUntil(notifyNewTest(env, c, url.origin, id, d).catch((e) => console.error('notify', e && e.message))); xc.waitUntil(pushNewTest(env, c, url.origin, id, d).catch((e) => console.error('push', e && e.message))); }
