@@ -396,6 +396,7 @@ function refit() { MODEL = S.fit(D.samples, D.tests, pal()); LEARNED = S.learned
 
 async function save(coll, doc) {
   const d = Object.assign({}, doc); const id = d.id; delete d.id;
+  if (coll === 'settings') { D.settings = Object.assign({}, d); await api('/doc/settings/' + (id || 'main'), { method: 'PUT', json: d }); return; } // settings is one object, not a list
   const i = D[coll].findIndex((x) => x.id === id);
   if (i >= 0) D[coll][i] = Object.assign({ id }, d); else D[coll].push(Object.assign({ id }, d));
   if (coll === 'samples' || coll === 'tests') refit();
@@ -1473,7 +1474,14 @@ function vSettings() {
   const persist = async () => { D.settings.palette = P; await save('settings', Object.assign({ id: 'main' }, D.settings)); refit(); vSettings(); toast('Saved'); };
   $$('[data-pk]').forEach((i) => (i.onchange = () => { P[i.dataset.pk][i.dataset.pn] = i.value; persist(); }));
   $$('[data-prm]').forEach((b) => (b.onclick = () => { const used = D.tests.some((t) => t.baseA === b.dataset.pn || t.baseB === b.dataset.pn || (t.speckles || []).some((s) => s.name === b.dataset.pn)); if (used) return toast('That colour is used by a test.'); delete P[b.dataset.prm][b.dataset.pn]; persist(); }));
-  $$('[data-padd]').forEach((b) => (b.onclick = () => mini(`<label class="fld"><span>Name</span><input id="pnN"></label><label class="fld"><span>Colour</span><input id="pnC" type="color" value="#999999" style="height:40px"></label>`, () => {}) || (() => { $('#mini [data-ok]').onclick = () => { const n = $('#pnN').value.trim(), c = $('#pnC').value; $('#mini').remove(); if (n) { P[b.dataset.padd][n] = c; persist(); } }; })()));
+  $$('[data-padd]').forEach((b) => (b.onclick = () => {
+    const kind = b.dataset.padd, other = kind === 'bases' ? P.speckles : P.bases;
+    mini(`<label class="fld"><span>Name</span><input id="pnN" autocomplete="off"></label><label class="fld"><span>Colour</span><input id="pnC" type="color" value="#999999" style="height:40px"></label><div class="help" id="pnH" style="margin-top:0">Tip: type a name that already exists as a ${kind === 'bases' ? 'speckle' : 'base'} colour, like Clay Dust, and its colour is filled in.</div>`, () => {});
+    const add = () => { const n = $('#pnN').value.trim(), c = $('#pnC').value; if (!n) { $('#pnH').textContent = 'Enter a name first.'; return; } $('#mini').remove(); P[kind][n] = c; persist(); };
+    $('#mini [data-ok]').onclick = add;
+    $('#pnN').oninput = () => { const k = Object.keys(other).find((x) => x.toLowerCase() === $('#pnN').value.trim().toLowerCase()); if (k) $('#pnC').value = other[k].length === 7 ? other[k] : $('#pnC').value; };
+    ['#pnN', '#pnC'].forEach((q) => { $(q).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } if (e.key === 'Escape') $('#mini').remove(); }; });
+  }));
   api('/notify').then((r) => { const b = $('#ntf'); if (!b) return; b.checked = r.on; b.disabled = false; $('#ntfS').textContent = r.configured ? '' : 'Email sending is not set up yet. An admin needs to add the email key in Cloudflare.'; b.onchange = () => api('/notify', { method: 'POST', json: { on: b.checked } }).then(() => toast(b.checked ? 'Email alerts on' : 'Email alerts off')).catch((e) => toast(e.message)); }).catch(() => {});
   setupPush();
   $('#pwGo').onclick = async () => { try { await api('/password', { method: 'POST', json: { current: $('#pw0').value, next: $('#pw1').value } }); toast('Password changed'); $('#pw0').value = $('#pw1').value = ''; $('#pwE').textContent = ''; } catch (e) { $('#pwE').textContent = e.message; } };
