@@ -370,7 +370,7 @@ async function api(env, req, url, xc) {
       if (coll === 'tests' && typeof d.name === 'string' && (isNew || JSON.parse(prev.data).name !== d.name)) {
         const mine = testKey(d.name);
         const all = (await env.DB.prepare("SELECT id,data FROM docs WHERE coll='tests'").all()).results || [];
-        for (const r of all) { if (r.id === id) continue; const nm = JSON.parse(r.data).name, k = testKey(nm); if (k.full === mine.full || (mine.code && k.code === mine.code)) return fail(409, `The name "${d.name}" clashes with "${nm}". Each test needs its own name and number.`, 'name_taken'); }
+        for (const r of all) { if (r.id === id) continue; const nm = JSON.parse(r.data).name, k = testKey(nm); if (k.full === mine.full) return fail(409, `The name "${d.name}" clashes with "${nm}". Each test needs its own name.`, 'name_taken'); }
       }
       await env.DB.prepare('INSERT INTO docs(path,coll,id,data,version,updated,by) VALUES(?,?,?,?,1,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,version=version+1,updated=excluded.updated,by=excluded.by')
         .bind(path, coll, id, txt, Date.now(), c.u.id).run();
