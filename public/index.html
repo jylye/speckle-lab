@@ -536,7 +536,7 @@ function vCatalogue() {
         <span class="acts"><button class="btn ghost" data-pdf="${esc(se.id)}" title="Export a PDF summary of this session">Export PDF</button>${ed ? `<button class="btn" data-newtest="${esc(se.id)}">New test</button><button class="btn ghost" data-editsess="${esc(se.id)}">Edit session</button>` : ''}</span></div>
       <div class="sbody">${se.notes ? `<p style="margin:-4px 0 12px;max-width:760px;color:#444">${esc(se.notes)}</p>` : ''}
       ${(se.images || []).length ? `<div class="strip">${se.images.map((im, i) => `<figure data-sessimg="${esc(se.id)}:${i}"><img loading="lazy" src="${blobUrl(im.thumb || im.asset)}" alt=""><figcaption>${esc(im.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-      <div class="tests">${tests.map(testCard).join('') || (fl || fm || fp ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
+      <div class="tests">${tests.map(testCard).join('') || (fl || fm ? '<div class="empty">No tests match this filter.</div>' : '<div class="empty">No tests yet.</div>')}</div>
       ${(() => { const loose = D.samples.filter((x) => !x.testId && x.sessionId === se.id); return loose.length ? `<div class="h3">Session photos<span style="font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0">${loose.length}</span></div><div class="grid">${loose.map(sampleCard).join('')}</div>` : ''; })()}</div>
     </section>`;
   }).join('') + (ed ? `<p><button class="btn" id="newSess">New session</button></p>` : '') +
