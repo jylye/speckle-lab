@@ -708,7 +708,15 @@ function vTest(id) {
   $$('[data-vote]').forEach((b) => (b.onclick = () => { const v = +b.dataset.vote; t.votes = Object.assign({}, t.votes); if (t.votes[D.me.id] === v) delete t.votes[D.me.id]; else t.votes[D.me.id] = v; save('tests', t).then(() => vTest(t.id)).catch((e) => toast(e.message)); }));
   $('#tNotes').onchange = () => { t.notes = $('#tNotes').value; save('tests', t).then(() => toast('Saved')); };
   $('#addPhoto').onclick = () => addPhotos(t.id);
-  $('#dupTest').onclick = () => { const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned'; askNumber('Base weight for the new test (kg). Speckle grams scale to keep the same ratio.', kg(t), (v) => { scaleKg(c, v); newTest(t.sessionId, c); }); };
+  $('#dupTest').onclick = () => {
+    const c = JSON.parse(JSON.stringify(t)); delete c._updated; delete c._by; c.name = t.name + ' copy'; c.status = 'planned';
+    mini(`<label class="fld"><span>Base weight for the new test (kg). Speckle grams scale to keep the same ratio.</span><input type="number" min="0" step="any" value="${kg(t)}"></label><label class="fld"><span>Machine</span><select>${Object.entries(MACHINE).map(([k, v]) => `<option value="${k}"${k === mach(t) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`, (v, m) => {
+      scaleKg(c, +v); c.panel = '';
+      if (m && m !== mach(t)) { c.machine = m; const x = /^\s*([A-Za-z]{1,3})\s*-?\s*0*(\d+)/.exec(t.name || ''); c.name = 'T0 - ' + MACHINE[m].replace(/ machine$/, '') + (x ? ' ' + x[1].toUpperCase() + x[2] : ''); }
+      else c.machine = mach(t);
+      newTest(t.sessionId, c);
+    });
+  };
   $('#delTest').onclick = () => confirmBox('Delete ' + t.name + '? Its photos stay in the catalogue as unassigned.', async () => {
     for (const s of samplesOf(t.id)) { s.testId = ''; s.sessionId = t.sessionId; await save('samples', s); }
     await remove('tests', t.id); location.hash = '#/';
@@ -1092,7 +1100,7 @@ const TOURS = {
     ['#addPhoto', 'Add photos', 'Log photos of this test. Measure them to teach the simulator.'],
     ['.faces figure', 'Logged photos', 'Grouped by moulding method and face. Tap to open and measure.'],
     ['#sims', 'Simulated faces', 'What this recipe should look like for each method, from the current calibration.'],
-    ['#dupTest', 'Duplicate', 'Make an editable Planned copy.'],
+    ['#dupTest', 'Duplicate', 'Make an editable Planned copy. You can change the machine and base weight, and the recipe ratio is kept.'],
     ['#tClose', 'Close', 'Back to the catalogue. Escape works too.'],
   ] },
   sample: { title: 'Measuring a photo', guide: 'measure', steps: [
@@ -1211,7 +1219,7 @@ function mini(html, onok) {
   const d = document.createElement('div'); d.id = 'mini'; d.className = 'modal'; d.style.zIndex = 60;
   d.innerHTML = `<div class="mbox narrow">${html}<p style="display:flex;gap:8px;margin-bottom:0"><button class="btn dark" data-ok>OK</button><button class="btn" data-no>Cancel</button></p></div>`;
   document.body.appendChild(d);
-  const done = (ok) => { const v = d.querySelector('input') ? d.querySelector('input').value : null; d.remove(); if (ok) onok(v); };
+  const done = (ok) => { const v = d.querySelector('input') ? d.querySelector('input').value : null, sv = d.querySelector('select') ? d.querySelector('select').value : null; d.remove(); if (ok) onok(v, sv); };
   d.querySelector('[data-ok]').onclick = () => done(true); d.querySelector('[data-no]').onclick = () => done(false);
   const i = d.querySelector('input'); if (i) { i.focus(); i.select(); i.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }; }
 }
