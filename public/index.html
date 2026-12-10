@@ -1492,9 +1492,39 @@ function vSettings() {
       <label class="fld"><span>New password</span><input id="pw1" type="password" autocomplete="new-password" minlength="8"></label>
       <div class="err" id="pwE"></div><button class="btn dark" id="pwGo">Change password</button>
       ${ad ? `<div class="h3">Project</div><label class="fld"><span>Project name (footer)</span><input id="prj" value="${esc(D.settings.project || '')}"></label><button class="btn" id="prjGo">Save</button>
-      <div class="h3">Backup</div><p style="font-size:12.5px">Copies the catalogue (sessions, tests, photo records and measurements) as JSON. Photos themselves stay in the database.</p><button class="btn" id="bk">Copy backup</button>` : ''}
+      <div class="h3">Backup</div><p style="font-size:12.5px">Copies the catalogue (sessions, tests, photo records and measurements) as JSON. Photos themselves stay in the database.</p><button class="btn" id="bk">Copy backup</button>
+      <div class="h3">Storage</div><p style="font-size:12.5px">Shrinks large stored photos to 2600 px on the long side at good quality, so they stay clear but take about a quarter of the space. Scale and area settings are kept in step. Photos already that size are left alone.</p><button class="btn" id="shr">Shrink stored photos</button> <small id="shrS" style="color:var(--muted)"></small>` : ''}
     </div></div>
     <p style="font-size:12px;color:var(--muted);max-width:700px">Base colours start from the Session 2 report swatches. Terrain was sampled from the T12 internal photo. Changing a colour changes every test and simulation that uses it.</p>`;
+  if ($('#shr')) $('#shr').onclick = async () => {
+    const btn = $('#shr'), out = $('#shrS'); btn.disabled = true;
+    const list = D.samples.filter((x) => x.asset && !String(x.asset).startsWith('seed-'));
+    let done = 0, saved = 0, skipped = 0, failed = 0;
+    for (const x of list) {
+      done++; out.textContent = ' Working ' + done + ' of ' + list.length + '…';
+      try {
+        const r = await fetch(blobUrl(x.asset)); if (!r.ok) throw new Error('fetch');
+        const blob = await r.blob(), url = URL.createObjectURL(blob);
+        try {
+          const img = await loadImg(url), W = img.naturalWidth, H = img.naturalHeight, f = Math.min(1, 2600 / Math.max(W, H));
+          if (f === 1 && blob.size < 900000) { skipped++; continue; }
+          const cv = document.createElement('canvas'); cv.width = Math.round(W * f); cv.height = Math.round(H * f);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          const nb = await toBlob(cv, 0.85);
+          if (!nb || nb.size > blob.size * 0.85) { skipped++; continue; }
+          const up = await api('/asset', { method: 'POST', type: 'image/jpeg', body: nb });
+          const k = cv.width / W, old = x.asset, y = Object.assign({}, x);
+          y.asset = up.id; y.w = cv.width; y.h = cv.height;
+          if (y.ppm) y.ppm = y.ppm * k;
+          if (y.crop) y.crop = { x: Math.round(y.crop.x * k), y: Math.round(y.crop.y * k), w: Math.round(y.crop.w * k), h: Math.round(y.crop.h * k) };
+          await save('samples', y);
+          try { await api('/asset/' + old, { method: 'DELETE' }); } catch (e) {}
+          saved++;
+        } finally { URL.revokeObjectURL(url); }
+      } catch (e) { failed++; }
+    }
+    out.textContent = ' Done: ' + saved + ' shrunk, ' + skipped + ' already small' + (failed ? ', ' + failed + ' failed (try again)' : '') + '.'; btn.disabled = false;
+  };
   const persist = async () => { D.settings.palette = P; await save('settings', Object.assign({ id: 'main' }, D.settings)); refit(); vSettings(); toast('Saved'); };
   $$('[data-pk]').forEach((i) => (i.onchange = () => { P[i.dataset.pk][i.dataset.pn] = i.value; persist(); }));
   $$('[data-prm]').forEach((b) => (b.onclick = () => { const used = D.tests.some((t) => t.baseA === b.dataset.pn || t.baseB === b.dataset.pn || (t.speckles || []).some((s) => s.name === b.dataset.pn)); if (used) return toast('That colour is used by a test.'); delete P[b.dataset.prm][b.dataset.pn]; persist(); }));
