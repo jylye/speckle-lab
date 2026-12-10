@@ -418,7 +418,7 @@ export default {
       return env.ASSETS.fetch(req);
     } catch (e) {
       console.error('server error', (e && e.stack) || e);
-      return json({ error: 'Something went wrong on the server.', code: 'server', detail: String((e && e.message) || e).slice(0, 200) }, 500);
+      return json({ error: /full|SQLITE_FULL|storage/i.test(String((e && e.message) || e)) ? 'The database is full. Delete unused photos or ask the admin to free up space.' : 'Something went wrong on the server.', code: 'server', detail: String((e && e.message) || e).slice(0, 200) }, 500);
     }
   },
 };
